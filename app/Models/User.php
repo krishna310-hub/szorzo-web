@@ -330,34 +330,72 @@ class User extends Authenticatable
                 ->whereNotIn('access_level', ['super_admin', 'invester', 'investor'])
                 ->whereNotIn('name', ['invester', 'investor']))
             ->where(function (Builder $q) use ($startDate, $endDate) {
-                $q->whereExists(function ($employee) use ($startDate, $endDate) {
-                        $employee->selectRaw('1')->from('employees')
-                            ->whereNull('employees.deleted_at')
-                            ->where(function ($email) {
-                                $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
-                                    ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
-                            })
-                            ->where(function ($d) use ($endDate) {
-                                $d->whereNull('employees.date_of_joining')
-                                    ->orWhereDate('employees.date_of_joining', '<=', $endDate);
-                            })
-                            ->where(function ($d) use ($startDate) {
-                                $d->whereNull('employees.relieving_date')
-                                    ->orWhereDate('employees.relieving_date', '>=', $startDate);
-                            });
-                    })
-                    ->orWhereHas('attendances', fn (Builder $att) => $att->whereBetween('attendance_date', [$startDate, $endDate]))
-                    ->orWhere(function (Builder $active) {
-                        $active->where('is_active', 1)
-                            ->whereNotExists(function ($employee) {
-                                $employee->selectRaw('1')->from('employees')
-                                    ->whereNull('employees.deleted_at')
-                                    ->where(function ($email) {
-                                        $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
-                                            ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
-                                    });
-                            });
-                    });
+                $q->where(function (Builder $active) use ($startDate, $endDate) {
+                    $active->where('is_active', 1)
+                        ->where(function (Builder $empCheck) use ($startDate, $endDate) {
+                            $empCheck->whereNotExists(function ($employee) {
+                                    $employee->selectRaw('1')->from('employees')
+                                        ->whereNull('employees.deleted_at')
+                                        ->where(function ($email) {
+                                            $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
+                                                ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
+                                        });
+                                })
+                                ->orWhereExists(function ($employee) use ($startDate, $endDate) {
+                                    $employee->selectRaw('1')->from('employees')
+                                        ->whereNull('employees.deleted_at')
+                                        ->where(function ($email) {
+                                            $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
+                                                ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
+                                        })
+                                        ->where(function ($d) use ($endDate) {
+                                            $d->whereNull('employees.date_of_joining')
+                                                ->orWhereDate('employees.date_of_joining', '<=', $endDate);
+                                        })
+                                        ->where(function ($d) use ($startDate) {
+                                            $d->whereNull('employees.relieving_date')
+                                                ->orWhereDate('employees.relieving_date', '>=', $startDate);
+                                        });
+                                });
+                        });
+                })
+                ->orWhere(function (Builder $inactive) use ($startDate, $endDate) {
+                    $inactive->where('is_active', 0)
+                        ->whereNotExists(function ($relievedBefore) use ($startDate) {
+                            $relievedBefore->selectRaw('1')->from('employees')
+                                ->whereNull('employees.deleted_at')
+                                ->where(function ($email) {
+                                    $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
+                                        ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
+                                })
+                                ->whereNotNull('employees.relieving_date')
+                                ->whereDate('employees.relieving_date', '<', $startDate);
+                        })
+                        ->where(function (Builder $inMonth) use ($startDate, $endDate) {
+                            $inMonth->whereExists(function ($employee) use ($startDate, $endDate) {
+                                    $employee->selectRaw('1')->from('employees')
+                                        ->whereNull('employees.deleted_at')
+                                        ->where(function ($email) {
+                                            $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
+                                                ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
+                                        })
+                                        ->whereNotNull('employees.relieving_date')
+                                        ->whereDate('employees.relieving_date', '>=', $startDate)
+                                        ->where(function ($d) use ($endDate) {
+                                            $d->whereNull('employees.date_of_joining')
+                                                ->orWhereDate('employees.date_of_joining', '<=', $endDate);
+                                        });
+                                })
+                                ->orWhereHas('attendances', function (Builder $att) use ($startDate, $endDate) {
+                                    $att->whereBetween('attendance_date', [$startDate, $endDate])
+                                        ->where(function (Builder $meaningful) {
+                                            $meaningful->whereIn('status', ['present', 'absent', 'half_day', 'on_leave'])
+                                                ->orWhereNotNull('check_in')
+                                                ->orWhere('total_work_seconds', '>', 0);
+                                        });
+                                });
+                        });
+                });
             });
     }
 
