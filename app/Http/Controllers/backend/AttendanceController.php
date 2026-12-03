@@ -139,10 +139,11 @@ class AttendanceController extends Controller
         $this->authorize('read', Attendance::class);
         $validated=$request->validate(['month'=>['nullable','integer','between:1,12'],'year'=>['nullable','integer','between:2000,2100'],'user_id'=>['nullable','integer']]);
         $month=(int)($validated['month']??now()->month); $year=(int)($validated['year']??now()->year);
-        $start=CarbonImmutable::create($year,$month,1); $days=range(1,$start->daysInMonth);
-        $users=User::eligibleForAttendance()->when($validated['user_id']??null,fn($q,$id)=>$q->whereKey($id))->with(['attendances'=>fn($q)=>$q->whereBetween('attendance_date',[$start,$start->endOfMonth()])])->orderBy('name')->paginate(25)->withQueryString();
+        $start=CarbonImmutable::create($year,$month,1); $end=$start->endOfMonth(); $days=range(1,$start->daysInMonth);
+        $startDate=$start->toDateString(); $endDate=$end->toDateString();
+        $users=User::employedBetween($startDate,$endDate)->when($validated['user_id']??null,fn($q,$id)=>$q->whereKey($id))->with(['attendances'=>fn($q)=>$q->whereBetween('attendance_date',[$start,$end])])->orderBy('name')->paginate(25)->withQueryString();
         $holidaysMap = \App\Models\Holiday::whereYear('date', $year)->whereMonth('date', $month)->get()->keyBy(fn ($h) => (int) $h->date->day);
-        return view('backend.attendance.monthly',compact('users','days','month','year','holidaysMap')+['allUsers'=>User::eligibleForAttendance()->orderBy('name')->get(['id','name'])]);
+        return view('backend.attendance.monthly',compact('users','days','month','year','holidaysMap')+['allUsers'=>User::employedBetween($startDate,$endDate)->orderBy('name')->get(['id','name'])]);
     }
 
     public function monthlyExport(Request $request, string $format = 'xlsx')
@@ -158,11 +159,14 @@ class AttendanceController extends Controller
         $month = (int) ($validated['month'] ?? now()->month);
         $year = (int) ($validated['year'] ?? now()->year);
         $start = CarbonImmutable::create($year, $month, 1);
+        $end = $start->endOfMonth();
         $days = range(1, $start->daysInMonth);
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString();
 
-        $users = User::eligibleForAttendance()
+        $users = User::employedBetween($startDate, $endDate)
             ->when($validated['user_id'] ?? null, fn ($q, $id) => $q->whereKey($id))
-            ->with(['attendances' => fn ($q) => $q->whereBetween('attendance_date', [$start, $start->endOfMonth()])])
+            ->with(['attendances' => fn ($q) => $q->whereBetween('attendance_date', [$start, $end])])
             ->orderBy('name')
             ->get();
 

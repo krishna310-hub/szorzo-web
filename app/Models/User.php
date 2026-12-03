@@ -316,6 +316,51 @@ class User extends Authenticatable
             });
     }
 
+    /**
+     * Employees employed at any point during the supplied date range, including
+     * inactive accounts so historical monthly attendance remains visible.
+     */
+    public function scopeEmployedBetween(Builder $query, string $startDate, string $endDate): Builder
+    {
+        return $query->where(function (Builder $q) {
+                $q->whereNull('role_id')
+                    ->orWhere('role_id', '!=', 6);
+            })
+            ->whereHas('role', fn (Builder $role) => $role
+                ->whereNotIn('access_level', ['super_admin', 'invester', 'investor'])
+                ->whereNotIn('name', ['invester', 'investor']))
+            ->where(function (Builder $q) use ($startDate, $endDate) {
+                $q->whereExists(function ($employee) use ($startDate, $endDate) {
+                        $employee->selectRaw('1')->from('employees')
+                            ->whereNull('employees.deleted_at')
+                            ->where(function ($email) {
+                                $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
+                                    ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
+                            })
+                            ->where(function ($d) use ($endDate) {
+                                $d->whereNull('employees.date_of_joining')
+                                    ->orWhereDate('employees.date_of_joining', '<=', $endDate);
+                            })
+                            ->where(function ($d) use ($startDate) {
+                                $d->whereNull('employees.relieving_date')
+                                    ->orWhereDate('employees.relieving_date', '>=', $startDate);
+                            });
+                    })
+                    ->orWhereHas('attendances', fn (Builder $att) => $att->whereBetween('attendance_date', [$startDate, $endDate]))
+                    ->orWhere(function (Builder $active) {
+                        $active->where('is_active', 1)
+                            ->whereNotExists(function ($employee) {
+                                $employee->selectRaw('1')->from('employees')
+                                    ->whereNull('employees.deleted_at')
+                                    ->where(function ($email) {
+                                        $email->whereRaw('LOWER(employees.official_mail) = LOWER(users.email)')
+                                            ->orWhereRaw('LOWER(employees.personal_mail) = LOWER(users.email)');
+                                    });
+                            });
+                    });
+            });
+    }
+
     public function linkedEmployee(): ?Employee
     {
         if ($this->relationLoaded('employee') && $this->employee) {
