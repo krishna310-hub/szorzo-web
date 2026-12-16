@@ -139,6 +139,7 @@ Route::middleware(['admin','maintenance'])->name('admin.')->prefix('admin')->gro
         Route::put('/{attendance}', 'update')->name('update');
         Route::get('/monthly/view', 'monthly')->name('monthly');
         Route::get('/monthly/export/{format?}', 'monthlyExport')->name('monthly.export');
+        Route::post('/monthly-overtime', 'saveMonthlyOvertime')->name('monthly-overtime');
         Route::get('/reports/view', 'report')->name('report');
         Route::get('/reports/export/{format}', 'export')->name('export');
     });
@@ -175,6 +176,7 @@ Route::middleware(['admin','maintenance'])->name('admin.')->prefix('admin')->gro
     // Payslips
     Route::prefix('payslip')->name('payslip.')->controller(PayslipController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::post('/overtime', 'saveOvertime')->name('save-overtime');
         Route::get('/download', 'download')->name('download');
         Route::get('/preview', 'preview')->name('preview');
     });

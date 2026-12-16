@@ -8,6 +8,11 @@
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                 <h3 class="mb-0">Monthly Attendance</h3>
                 <div class="d-flex gap-2">
+                    @if(auth()->user()?->can('create', \App\Models\Attendance::class) || auth()->user()?->can('edit', \App\Models\Attendance::class))
+                        <button type="button" class="btn btn-primary" onclick="openMonthlyOtModal('', {{ $month }}, {{ $year }})">
+                            <i class="ri-time-line me-1"></i> Enter OT
+                        </button>
+                    @endif
                     <a class="btn btn-success" href="{{ route('admin.attendance.monthly.export', ['month' => $month, 'year' => $year, 'user_id' => request('user_id')]) }}">
                         <i class="ri-file-excel-2-line me-1"></i> Export Excel
                     </a>
@@ -70,6 +75,7 @@
                                 <th>UM</th>
                                 <th>Working</th>
                                 <th>Total Hours (Worked / Req)</th>
+                                <th>OT Hours / Amount</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -123,6 +129,29 @@
                                         @endphp
                                         {{ \App\Models\Attendance::formatSecondsHuman($mWork) }} / {{ \App\Models\Attendance::formatSecondsHuman($mReq) }}
                                     </td>
+                                    <td>
+                                        @php
+                                            $linkedEmp = $userEmployeeMap[$user->id] ?? $user->linkedEmployee();
+                                            $monthlyOt = ($linkedEmp && isset($monthlyOtMap)) ? $monthlyOtMap->get($linkedEmp->id) : null;
+                                            $userOtHours = $monthlyOt ? (float) $monthlyOt->ot_hours : round((float) $user->attendances->sum('ot_hours'), 2);
+                                            $userOtRate = (float) ($monthlyOt?->ot_hourly_rate ?? ($linkedEmp?->overtime_hourly_rate ?? 0));
+                                            $userOtAmount = $monthlyOt ? (float) $monthlyOt->ot_amount : round($userOtHours * $userOtRate, 2);
+                                        @endphp
+                                        <div class="d-flex align-items-center justify-content-between gap-2">
+                                            <div>
+                                                <span class="fw-semibold {{ $userOtHours > 0 ? 'text-primary' : 'text-muted' }}">{{ rtrim(rtrim(number_format($userOtHours, 2, '.', ''), '0'), '.') ?: '0' }}h</span>
+                                                @if($userOtAmount > 0)
+                                                    <small class="d-block text-success fw-semibold">₹{{ number_format($userOtAmount, 2) }}</small>
+                                                @endif
+                                            </div>
+                                            @if($linkedEmp && (auth()->user()->can('create', \App\Models\Attendance::class) || auth()->user()->can('edit', \App\Models\Attendance::class)))
+                                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-1" title="Update OT Hours"
+                                                    onclick="openMonthlyOtModal({{ $linkedEmp->id }}, {{ $month }}, {{ $year }}, {{ $userOtHours }})">
+                                                    <i class="ri-edit-line"></i>
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -135,4 +164,7 @@
         </div>
     </div>
 </div>
+@if(auth()->user()?->can('create', \App\Models\Attendance::class) || auth()->user()?->can('edit', \App\Models\Attendance::class))
+@include('backend.attendance._monthly_ot_modal', ['otEmployees' => $otEmployees ?? collect(), 'defaultOtMonth' => $month, 'defaultOtYear' => $year])
+@endif
 @endsection

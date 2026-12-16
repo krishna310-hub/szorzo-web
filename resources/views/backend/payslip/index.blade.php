@@ -21,6 +21,12 @@
                 </div>
             </div>
 
+            @if(session('success'))
+                <div class="alert alert-success border-0 shadow-sm rounded-3 mb-4">
+                    <i class="ri-checkbox-circle-line me-2"></i>{{ session('success') }}
+                </div>
+            @endif
+
             @if(session('error'))
                 <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4">
                     <i class="ri-error-warning-line me-2"></i>{{ session('error') }}
@@ -232,6 +238,33 @@
                                 <input type="number" step="0.5" min="0" max="{{ $days_in_month }}" name="absent_days" id="absentDaysInput" class="form-control" value="{{ $absent_days }}" placeholder="e.g. 15.5">
                                 <small class="text-muted d-block mt-1">Days Payable: <strong id="daysPayablePreview" class="text-primary">{{ \App\Services\PayslipService::formatDays($effective_work_days) }}</strong> / {{ $days_in_month }}</small>
                             </div>
+
+                            <div class="col-lg-2 col-md-3">
+                                <label class="form-label fw-semibold">OT Hours</label>
+                                <input type="number" step="0.25" min="0" max="500" name="ot_hours" id="otHoursInput" class="form-control"
+                                    value="{{ request()->filled('ot_hours') ? request('ot_hours') : (float) ($ot_hours ?? 0) }}"
+                                    placeholder="e.g. 4.5" data-ot-rate="{{ (float) ($ot_hourly_rate ?? 0) }}">
+                                <small class="text-muted d-block mt-1">
+                                    OT Rate: <strong id="otRatePreview" class="text-dark">₹{{ number_format((float) ($ot_hourly_rate ?? 0), 2) }}/hr</strong>
+                                    @if($target instanceof \App\Models\Employee && (float) ($ot_hourly_rate ?? 0) <= 0)
+                                        <a href="{{ route('admin.employees.edit', $target->id) }}" class="text-primary ms-1" title="Set OT Fixed Amount in Employee">(Set)</a>
+                                    @endif
+                                </small>
+                            </div>
+
+                            <div class="col-lg-2 col-md-3">
+                                <label class="form-label fw-semibold">Overtime Amount (INR)</label>
+                                <input type="number" step="0.01" min="0" name="overtime_amount" id="overtimeAmountInput" class="form-control bg-light fw-semibold"
+                                    value="{{ request()->filled('overtime_amount') ? request('overtime_amount') : number_format((float) ($overtime_amount ?? ($earnings['overtime']['actual'] ?? 0)), 2, '.', '') }}"
+                                    placeholder="0.00">
+                                <small class="text-muted d-block mt-1" id="otFormulaPreview">
+                                    @if((float) ($ot_hours ?? 0) > 0 && (float) ($ot_hourly_rate ?? 0) > 0)
+                                        <span class="text-success fw-semibold">{{ rtrim(rtrim(number_format((float) $ot_hours, 2, '.', ''), '0'), '.') }} hrs × ₹{{ number_format((float) $ot_hourly_rate, 2) }} = ₹{{ number_format((float) ($overtime_amount ?? ($earnings['overtime']['actual'] ?? 0)), 2) }}</span>
+                                    @else
+                                        Auto-calculates from OT Hours
+                                    @endif
+                                </small>
+                            </div>
                         @endif
 
                         <!-- Action Buttons -->
@@ -239,6 +272,11 @@
                             <button type="submit" class="btn btn-primary" id="btnViewPayslip">
                                 <i class="ri-eye-line align-bottom me-1"></i> View Payslip
                             </button>
+                            @if(!empty($can_manage_all) && empty($is_hourly) && !empty($can_generate) && $target instanceof \App\Models\Employee)
+                                <button type="button" class="btn btn-outline-primary" id="btnSaveOt" title="Save OT Hours and Amount for this month">
+                                    <i class="ri-save-line align-bottom me-1"></i> Save OT
+                                </button>
+                            @endif
 
                             @php
                                 $payslipQueryParams = request()->query();
@@ -291,6 +329,11 @@
                                     <i class="ri-check-double-line me-1"></i> Synced with Contract Report
                                 </span>
                             @endif
+                            @if(empty($is_hourly) && (float) ($ot_hours ?? 0) > 0)
+                                <span class="badge bg-primary-subtle text-primary border border-primary px-2 py-1 fs-12">
+                                    <i class="ri-time-line me-1"></i> OT: {{ $ot_hours }} hrs (₹{{ number_format((float) ($earnings['overtime']['actual'] ?? 0), 2) }})
+                                </span>
+                            @endif
                             <span class="fs-13 text-muted">
                                 Mode: <strong class="text-dark">{{ $mode_label }}</strong> | Period: <strong class="text-dark">{{ $from_date_display }} to {{ $to_date_display }}</strong>
                             </span>
@@ -330,7 +373,7 @@
                         <div class="col-6 col-md-2">
                             <div class="p-2 border rounded bg-white border-primary">
                                 <span class="fs-11 text-primary text-uppercase d-block fw-semibold">Net Payable Salary</span>
-                                <span class="fs-16 fw-bold text-primary">₹{{ number_format((float) $net_pay, 2) }}</span>
+                                <span class="fs-16 fw-bold text-primary" id="summaryNetPayValue">₹{{ number_format((float) $net_pay, 2) }}</span>
                             </div>
                         </div>
                     </div>
@@ -343,7 +386,7 @@
                     <div class="card shadow">
                         <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-center">
                             <h5 class="card-title mb-0">{{ $period_title }}</h5>
-                            <span class="badge bg-success-subtle text-success fs-12">Net Pay: INR {{ number_format($net_pay, 0) }}</span>
+                            <span class="badge bg-success-subtle text-success fs-12" id="payslipHeaderNetPayBadge">Net Pay: INR {{ number_format($net_pay, 0) }}</span>
                         </div>
                         <div class="card-body p-4 bg-white">
 
@@ -378,7 +421,7 @@
                                         <td style="width: 22%; border: 1px solid #000; padding: 6px 10px;">Employee No:</td>
                                         <td style="width: 30%; border: 1px solid #000; padding: 6px 10px;">{{ $employee_no }}</td>
                                         <td style="width: 20%; border: 1px solid #000; padding: 6px 10px;">{{ !empty($is_hourly) ? 'Worked Hours:' : 'OT Hours:' }}</td>
-                                        <td style="width: 28%; border: 1px solid #000; padding: 6px 10px;">{{ $ot_hours }}</td>
+                                        <td style="width: 28%; border: 1px solid #000; padding: 6px 10px;" id="payslipPreviewOtHours">{{ $ot_hours }}</td>
                                     </tr>
                                     <tr>
                                         <td style="border: 1px solid #000; padding: 6px 10px;">Name:</td>
@@ -462,7 +505,7 @@
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['medical']['full']) }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['medical']['actual']) }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['income_tax']['label'] }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['income_tax']['actual']) }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;" id="payslipPreviewIncomeTaxActual">{{ \App\Services\PayslipService::formatAmount($deductions['income_tax']['actual']) }}</td>
                                         </tr>
                                         <tr>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ $earnings['special']['label'] }}</td>
@@ -474,37 +517,23 @@
                                         <tr>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ $earnings['overtime']['label'] }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['overtime']['full']) }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['overtime']['actual']) }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;" id="payslipPreviewOvertimeActual">{{ \App\Services\PayslipService::formatAmount($earnings['overtime']['actual']) }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['fines']['label'] }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['fines']['actual']) }}</td>
-                                        </tr>
-                                        <tr>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $earnings['lta']['label'] }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['lta']['full']) }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['lta']['actual']) }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['lwf']['label'] }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['lwf']['actual']) }}</td>
-                                        </tr>
-                                        <tr>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $earnings['arrears']['label'] }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['arrears']['full']) }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['arrears']['actual']) }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['other']['label'] }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['other']['actual']) }}</td>
                                         </tr>
                                         <tr style="font-weight: bold;">
                                             <td style="border: 1px solid #000; padding: 6px 10px;">Total Earnings: INR.</td>
                                             <td style="border: 1px solid #000; padding: 6px 10px;">{{ \App\Services\PayslipService::formatAmount($total_earnings_full) }}</td>
-                                            <td style="border: 1px solid #000; padding: 6px 10px;">{{ \App\Services\PayslipService::formatAmount($total_earnings_actual) }}</td>
+                                            <td style="border: 1px solid #000; padding: 6px 10px;" id="payslipPreviewTotalEarningsActual">{{ \App\Services\PayslipService::formatAmount($total_earnings_actual) }}</td>
                                             <td style="border: 1px solid #000; padding: 6px 10px;">Total Deductions: INR.</td>
-                                            <td style="border: 1px solid #000; padding: 6px 10px;">{{ \App\Services\PayslipService::formatAmount($total_deductions_actual) }}</td>
+                                            <td style="border: 1px solid #000; padding: 6px 10px;" id="payslipPreviewTotalDeductionsActual">{{ \App\Services\PayslipService::formatAmount($total_deductions_actual) }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
 
                                 <!-- Net Pay Box -->
                                 <div style="border: 1px solid #000; border-top: none; padding: 16px 10px; font-size: 14px; font-weight: normal;">
-                                    Net Pay for the period: <strong class="fs-15 text-dark ms-1">{{ \App\Services\PayslipService::formatAmount($net_pay) }}</strong>
+                                    Net Pay for the period: <strong class="fs-15 text-dark ms-1" id="payslipPreviewNetPay">{{ \App\Services\PayslipService::formatAmount($net_pay) }}</strong>
                                 </div>
 
                                 <!-- Remarks Box -->
@@ -549,6 +578,21 @@
         </div>
     </div>
 </div>
+
+@if(!empty($can_manage_all) && empty($is_hourly) && !empty($can_generate) && $target instanceof \App\Models\Employee)
+    <form method="POST" action="{{ route('admin.payslip.save-overtime') }}" id="saveOvertimeForm" class="d-none">
+        @csrf
+        <input type="hidden" name="employee_id" value="{{ $target->id }}">
+        <input type="hidden" name="month" id="saveOtMonth" value="{{ $month }}">
+        <input type="hidden" name="year" id="saveOtYear" value="{{ $year }}">
+        <input type="hidden" name="period_type" id="saveOtPeriodType" value="{{ ($is_full_calendar_month && empty(request('from_date'))) ? 'monthly' : 'range' }}">
+        <input type="hidden" name="from_date" id="saveOtFromDate" value="{{ $from_date }}">
+        <input type="hidden" name="to_date" id="saveOtToDate" value="{{ $to_date }}">
+        <input type="hidden" name="absent_days" id="saveOtAbsentDays" value="{{ $absent_days }}">
+        <input type="hidden" name="ot_hours" id="saveOtHours" value="{{ $ot_hours }}">
+        <input type="hidden" name="overtime_amount" id="saveOtAmount" value="{{ $overtime_amount ?? ($earnings['overtime']['actual'] ?? 0) }}">
+    </form>
+@endif
 @endsection
 
 @push('script')
@@ -565,6 +609,12 @@
 
         const monthInput = document.getElementById('monthInput');
         const yearInput = document.getElementById('yearInput');
+        const absentDaysInput = document.getElementById('absentDaysInput');
+        const daysPayablePreview = document.getElementById('daysPayablePreview');
+        const otHoursInput = document.getElementById('otHoursInput');
+        const overtimeAmountInput = document.getElementById('overtimeAmountInput');
+        const otFormulaPreview = document.getElementById('otFormulaPreview');
+        const btnSaveOt = document.getElementById('btnSaveOt');
         const btnDownloadPdf = document.getElementById('btnDownloadPdf');
         const btnPrintPreview = document.getElementById('btnPrintPreview');
         const tenureMonthsByYear = @json($tenure['available_months_by_year'] ?? []);
@@ -572,6 +622,80 @@
             '', 'January', 'February', 'March', 'April', 'May', 'June',
             'July', 'August', 'September', 'October', 'November', 'December'
         ];
+
+        const baseRegularEarnings = {{ (float) (($total_earnings_actual ?? 0) - ($earnings['overtime']['actual'] ?? 0)) }};
+        const isTdsSlip = {{ strtoupper(trim((string) ($employee?->salary_slip ?? ($candidate?->salary_slip ?? '')))) === 'TDS' ? 'true' : 'false' }};
+        const baseNonTdsDeductions = {{ (float) (($total_deductions_actual ?? 0) - (strtoupper(trim((string) ($employee?->salary_slip ?? ($candidate?->salary_slip ?? '')))) === 'TDS' ? ($deductions['income_tax']['actual'] ?? 0) : 0)) }};
+        const isHourlyEmployee = {{ !empty($is_hourly) ? 'true' : 'false' }};
+
+        function formatPayslipAmount(val) {
+            const num = parseFloat(val) || 0;
+            if (Math.abs(num) < 0.005) return '00';
+            if (Math.abs(num - Math.round(num)) < 0.005) return String(Math.round(num));
+            return num.toFixed(2);
+        }
+
+        function formatHoursDisplay(val) {
+            const num = parseFloat(val) || 0;
+            if (num <= 0) return '0';
+            if (Math.abs(num - Math.round(num)) < 0.005) return String(Math.round(num));
+            return num.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+        }
+
+        function updateLiveOtPreview(recalcFromHours = false) {
+            if (!otHoursInput || !overtimeAmountInput) return;
+            const otRate = parseFloat(otHoursInput.getAttribute('data-ot-rate') || '0') || 0;
+            const hrs = Math.max(0, parseFloat(otHoursInput.value || '0') || 0);
+
+            if (recalcFromHours) {
+                if (otRate > 0) {
+                    overtimeAmountInput.value = (hrs * otRate).toFixed(2);
+                } else if (hrs <= 0) {
+                    overtimeAmountInput.value = '0.00';
+                }
+            }
+
+            const otAmt = Math.max(0, parseFloat(overtimeAmountInput.value || '0') || 0);
+
+            if (otFormulaPreview) {
+                if (hrs > 0 && otRate > 0) {
+                    otFormulaPreview.innerHTML = '<span class="text-success fw-semibold">' + formatHoursDisplay(hrs) + ' hrs × ₹' + otRate.toFixed(2) + ' = ₹' + otAmt.toFixed(2) + '</span>';
+                } else if (otRate > 0) {
+                    otFormulaPreview.textContent = 'Auto-calculates at ₹' + otRate.toFixed(2) + '/hr';
+                } else if (otAmt > 0) {
+                    otFormulaPreview.innerHTML = '<span class="text-primary fw-semibold">Manual OT: ₹' + otAmt.toFixed(2) + '</span>';
+                } else {
+                    otFormulaPreview.textContent = 'Set OT Fixed Amount in Employee or enter manually';
+                }
+            }
+
+            if (!isHourlyEmployee) {
+                const newTotalEarnings = baseRegularEarnings + otAmt;
+                const newTds = isTdsSlip ? Math.round(newTotalEarnings * 0.10 * 100) / 100 : 0;
+                const newTotalDed = isTdsSlip ? (baseNonTdsDeductions + newTds) : baseNonTdsDeductions;
+                const newNetPay = Math.max(0, Math.round((newTotalEarnings - newTotalDed) * 100) / 100);
+
+                const elOtHours = document.getElementById('payslipPreviewOtHours');
+                const elOtAct = document.getElementById('payslipPreviewOvertimeActual');
+                const elEarnTot = document.getElementById('payslipPreviewTotalEarningsActual');
+                const elTaxAct = document.getElementById('payslipPreviewIncomeTaxActual');
+                const elDedTot = document.getElementById('payslipPreviewTotalDeductionsActual');
+                const elNetPay = document.getElementById('payslipPreviewNetPay');
+                const elHeaderBadge = document.getElementById('payslipHeaderNetPayBadge');
+                const elSummaryNet = document.getElementById('summaryNetPayValue');
+
+                if (elOtHours) elOtHours.textContent = formatHoursDisplay(hrs);
+                if (elOtAct) elOtAct.textContent = formatPayslipAmount(otAmt);
+                if (elEarnTot) elEarnTot.textContent = formatPayslipAmount(newTotalEarnings);
+                if (isTdsSlip && elTaxAct) elTaxAct.textContent = formatPayslipAmount(newTds);
+                if (elDedTot) elDedTot.textContent = formatPayslipAmount(newTotalDed);
+                if (elNetPay) elNetPay.textContent = formatPayslipAmount(newNetPay);
+                if (elHeaderBadge) elHeaderBadge.textContent = 'Net Pay: INR ' + Math.round(newNetPay).toLocaleString('en-IN');
+                if (elSummaryNet) elSummaryNet.textContent = '₹' + newNetPay.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            }
+
+            updateDownloadLinks();
+        }
 
         function populateMonthsForYear(selectedYear, keepMonth = null) {
             if (!monthInput) return;
@@ -599,17 +723,33 @@
         }
 
         function updateDownloadLinks() {
-            if (!monthInput || !yearInput) return;
-            const m = monthInput.value;
-            const y = yearInput.value;
-            if (!m || !y) return;
+            const m = monthInput ? monthInput.value : '';
+            const y = yearInput ? yearInput.value : '';
 
             [btnDownloadPdf, btnPrintPreview].forEach(btn => {
                 if (!btn) return;
                 try {
                     const url = new URL(btn.href, window.location.origin);
-                    url.searchParams.set('month', m);
-                    url.searchParams.set('year', y);
+                    if (m) url.searchParams.set('month', m);
+                    if (y) url.searchParams.set('year', y);
+                    if (periodTypeRange && periodTypeRange.checked) {
+                        url.searchParams.set('period_type', 'range');
+                        if (fromDateInput?.value) url.searchParams.set('from_date', fromDateInput.value);
+                        if (toDateInput?.value) url.searchParams.set('to_date', toDateInput.value);
+                    } else if (periodTypeMonth && periodTypeMonth.checked) {
+                        url.searchParams.set('period_type', 'monthly');
+                        url.searchParams.delete('from_date');
+                        url.searchParams.delete('to_date');
+                    }
+                    if (absentDaysInput && absentDaysInput.value !== '') {
+                        url.searchParams.set('absent_days', absentDaysInput.value);
+                    }
+                    if (otHoursInput && otHoursInput.value !== '') {
+                        url.searchParams.set('ot_hours', otHoursInput.value);
+                    }
+                    if (overtimeAmountInput && overtimeAmountInput.value !== '') {
+                        url.searchParams.set('overtime_amount', overtimeAmountInput.value);
+                    }
                     btn.href = url.pathname + url.search;
                 } catch (e) {}
             });
@@ -623,6 +763,8 @@
                 populateMonthsForYear(this.value);
             });
         }
+        if (fromDateInput) fromDateInput.addEventListener('change', updateDownloadLinks);
+        if (toDateInput) toDateInput.addEventListener('change', updateDownloadLinks);
         updateDownloadLinks();
 
         function togglePeriodDisplay(type) {
@@ -633,6 +775,7 @@
                 rangeContainers.forEach(el => el.style.display = 'none');
                 monthContainers.forEach(el => el.style.display = '');
             }
+            updateDownloadLinks();
         }
 
         if (periodTypeMonth) {
@@ -659,6 +802,11 @@
 
                 if (hiddenEmployeeId) hiddenEmployeeId.value = id;
 
+                // Clear per-employee override inputs so previous employee values don't carry over
+                if (absentDaysInput) absentDaysInput.disabled = true;
+                if (otHoursInput) otHoursInput.disabled = true;
+                if (overtimeAmountInput) overtimeAmountInput.disabled = true;
+
                 // For Contract or C2H: switch to date-to-date range mode if contract dates are available
                 if (mode === 'Contract' || mode === 'C2H') {
                     if (periodTypeRange) {
@@ -678,8 +826,6 @@
             });
         }
 
-        const absentDaysInput = document.getElementById('absentDaysInput');
-        const daysPayablePreview = document.getElementById('daysPayablePreview');
         if (absentDaysInput && daysPayablePreview) {
             absentDaysInput.addEventListener('input', function() {
                 const periodDays = {{ (float) ($period_days ?? 30) }};
@@ -690,6 +836,52 @@
                 } else {
                     daysPayablePreview.textContent = '{{ \App\Services\PayslipService::formatDays($effective_work_days) }}';
                 }
+                updateDownloadLinks();
+            });
+        }
+
+        if (otHoursInput) {
+            otHoursInput.addEventListener('input', function () {
+                updateLiveOtPreview(true);
+            });
+        }
+
+        if (overtimeAmountInput) {
+            overtimeAmountInput.addEventListener('input', function () {
+                updateLiveOtPreview(false);
+            });
+        }
+
+        if (btnSaveOt) {
+            btnSaveOt.addEventListener('click', function () {
+                const saveForm = document.getElementById('saveOvertimeForm');
+                if (!saveForm) return;
+                const sMonth = document.getElementById('saveOtMonth');
+                const sYear = document.getElementById('saveOtYear');
+                const sPeriodType = document.getElementById('saveOtPeriodType');
+                const sFrom = document.getElementById('saveOtFromDate');
+                const sTo = document.getElementById('saveOtToDate');
+                const sAbsent = document.getElementById('saveOtAbsentDays');
+                const sHours = document.getElementById('saveOtHours');
+                const sAmt = document.getElementById('saveOtAmount');
+
+                if (sMonth && monthInput) sMonth.value = monthInput.value;
+                if (sYear && yearInput) sYear.value = yearInput.value;
+                if (periodTypeRange && periodTypeRange.checked && fromDateInput?.value) {
+                    const parts = fromDateInput.value.split('-');
+                    if (parts.length === 3) {
+                        if (sYear) sYear.value = String(parseInt(parts[0], 10));
+                        if (sMonth) sMonth.value = String(parseInt(parts[1], 10));
+                    }
+                }
+                if (sPeriodType) sPeriodType.value = (periodTypeRange && periodTypeRange.checked) ? 'range' : 'monthly';
+                if (sFrom && fromDateInput) sFrom.value = fromDateInput.value;
+                if (sTo && toDateInput) sTo.value = toDateInput.value;
+                if (sAbsent && absentDaysInput) sAbsent.value = absentDaysInput.value;
+                if (sHours && otHoursInput) sHours.value = otHoursInput.value || '0';
+                if (sAmt && overtimeAmountInput) sAmt.value = overtimeAmountInput.value || '0';
+
+                saveForm.submit();
             });
         }
     });

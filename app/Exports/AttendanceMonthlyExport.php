@@ -20,7 +20,8 @@ class AttendanceMonthlyExport implements FromCollection, WithHeadings, WithMappi
         private array $days,
         private int $month,
         private int $year,
-        private mixed $holidaysMap = null
+        private mixed $holidaysMap = null,
+        private mixed $monthlyOtMap = null
     ) {
         if ($this->holidaysMap === null) {
             try {
@@ -61,6 +62,8 @@ class AttendanceMonthlyExport implements FromCollection, WithHeadings, WithMappi
         $headings[] = 'Unmarked (UM)';
         $headings[] = 'Total Working Days';
         $headings[] = 'Total Work Hours (Worked / Required)';
+        $headings[] = 'Total OT Hours';
+        $headings[] = 'OT Amount (INR)';
 
         return $headings;
     }
@@ -116,6 +119,15 @@ class AttendanceMonthlyExport implements FromCollection, WithHeadings, WithMappi
             return $a->status === 'half_day' ? 14400 : 28800;
         });
         $row[] = Attendance::formatSecondsHuman($totalWorkSecs) . ' / ' . Attendance::formatSecondsHuman($totalReqSecs);
+
+        $emp = $user->linkedEmployee();
+        $monthlyOt = ($emp && $this->monthlyOtMap) ? $this->monthlyOtMap->get($emp->id) : null;
+        $otHours = $monthlyOt ? (float) $monthlyOt->ot_hours : round((float) $user->attendances->sum('ot_hours'), 2);
+        $otRate = (float) ($monthlyOt?->ot_hourly_rate ?? ($emp?->overtime_hourly_rate ?? 0));
+        $otAmount = $monthlyOt ? (float) $monthlyOt->ot_amount : round($otHours * $otRate, 2);
+
+        $row[] = $otHours > 0 ? rtrim(rtrim(number_format($otHours, 2, '.', ''), '0'), '.') : '0';
+        $row[] = number_format($otAmount, 2, '.', '');
 
         return $row;
     }

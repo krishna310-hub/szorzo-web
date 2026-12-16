@@ -1,0 +1,327 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Exports\AttendanceMonthlyExport;
+use App\Exports\AttendanceReportExport;
+use App\Http\Controllers\backend\PayslipController;
+use App\Http\Requests\StoreAttendanceRequest;
+use App\Models\Attendance;
+use App\Models\Employee;
+use App\Models\Mode;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\PayslipService;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+
+class PayslipOvertimeAndHiddenSectionsTest extends TestCase
+{
+    public function test_contract_employee_with_explicit_structure_calculates_overtime_from_hours_and_fixed_rate(): void
+    {
+        $service = new PayslipService();
+        $contractMode = new Mode(['mode' => 'Contract']);
+
+        $emp = new Employee([
+            'id' => 14,
+            'employee_name' => 'ANKIT KUMAR BHADOLA',
+            'employee_no' => 'SZ 014',
+            'employment_type' => 'External',
+            'salary_slip' => 'PF',
+            'monthly_gross' => 149865.00,
+            'basic_salary' => 75833.00,
+            'hra' => 30333.00,
+            'conveyance' => 7583.00,
+            'medical_allowance' => 7583.00,
+            'special_allowance' => 28533.00,
+            'overtime_hourly_rate' => 500.00,
+        ]);
+        $emp->setRelation('mode', $contractMode);
+        $emp->setRelation('client', null);
+
+        // 4 OT hours @ ₹500/hr = ₹2,000 Actual (Full stays 00)
+        $data = $service->getPayslipData($emp, 11, 2026, ['ot_hours' => 4]);
+
+        $this->assertSame(4.0, (float) $data['ot_hours']);
+        $this->assertSame(500.0, (float) $data['ot_hourly_rate']);
+        $this->assertSame(0.0, (float) $data['earnings']['overtime']['full']);
+        $this->assertSame('00', PayslipService::formatAmount($data['earnings']['overtime']['full']));
+        $this->assertSame(2000.0, (float) $data['earnings']['overtime']['actual']);
+        $this->assertSame('2000', PayslipService::formatAmount($data['earnings']['overtime']['actual']));
+
+        $this->assertSame(149865.0, (float) $data['total_earnings_full']);
+        $this->assertSame(151865.0, (float) $data['total_earnings_actual']);
+        $this->assertSame(1800.0, (float) $data['deductions']['pf']['actual']);
+        $this->assertSame(200.0, (float) $data['deductions']['pt']['actual']);
+        $this->assertSame(2000.0, (float) $data['total_deductions_actual']);
+        $this->assertSame(149865.0, (float) $data['net_pay']);
+    }
+
+    public function test_contract_employee_without_explicit_structure_adds_overtime_without_inflating_pf(): void
+    {
+        $service = new PayslipService();
+        $contractMode = new Mode(['mode' => 'Contract']);
+
+        $emp = new Employee([
+            'id' => 25,
+            'employee_name' => 'Contract Staff',
+            'employee_no' => 'SZ 025',
+            'employment_type' => 'External',
+            'salary_slip' => 'PF',
+            'monthly_gross' => 10000.00,
+            'overtime_hourly_rate' => 250.00,
+        ]);
+        $emp->setRelation('mode', $contractMode);
+        $emp->setRelation('client', null);
+
+        // 4.5 OT hours @ ₹250/hr = ₹1,125
+        $data = $service->getPayslipData($emp, 11, 2026, ['ot_hours' => 4.5]);
+
+        $this->assertSame(4.5, (float) $data['ot_hours']);
+        $this->assertSame(0.0, (float) $data['earnings']['overtime']['full']);
+        $this->assertSame(1125.0, (float) $data['earnings']['overtime']['actual']);
+        $this->assertSame(10000.0, (float) $data['total_earnings_full']);
+        $this->assertSame(11125.0, (float) $data['total_earnings_actual']);
+        // PF calculated on regular earnings (10000 * 12% = 1200), not on overtime
+        $this->assertSame(1200.0, (float) $data['deductions']['pf']['actual']);
+        $this->assertSame(0.0, (float) $data['deductions']['pt']['actual']);
+        $this->assertSame(9925.0, (float) $data['net_pay']);
+    }
+
+    public function test_fte_and_tds_employees_calculate_overtime_accurately(): void
+    {
+        $service = new PayslipService();
+        $fteMode = new Mode(['mode' => 'Full Time']);
+
+        // 1. FTE PF employee
+        $fteEmp = new Employee([
+            'id' => 31,
+            'employee_name' => 'FTE Staff',
+            'employee_no' => 'SZ 031',
+            'employment_type' => 'Internal',
+            'salary_slip' => 'PF',
+            'monthly_gross' => 40000.00,
+            'basic_salary' => 20000.00,
+            'hra' => 8000.00,
+            'special_allowance' => 12000.00,
+            'overtime_hourly_rate' => 300.00,
+        ]);
+        $fteEmp->setRelation('mode', $fteMode);
+        $fteEmp->setRelation('client', null);
+
+        $fteData = $service->getPayslipData($fteEmp, 10, 2026, ['ot_hours' => 3]);
+        $this->assertSame(0.0, (float) $fteData['earnings']['overtime']['full']);
+        $this->assertSame(900.0, (float) $fteData['earnings']['overtime']['actual']);
+        $this->assertSame(40000.0, (float) $fteData['total_earnings_full']);
+        $this->assertSame(40900.0, (float) $fteData['total_earnings_actual']);
+        $this->assertSame(1800.0, (float) $fteData['deductions']['pf']['actual']);
+        $this->assertSame(200.0, (float) $fteData['deductions']['pt']['actual']);
+        $this->assertSame(38900.0, (float) $fteData['net_pay']);
+
+        // 2. TDS employee (10% TDS applies to total payout including OT)
+        $tdsEmp = new Employee([
+            'id' => 32,
+            'employee_name' => 'TDS Staff',
+            'employee_no' => 'SZ 032',
+            'employment_type' => 'External',
+            'salary_slip' => 'TDS',
+            'monthly_gross' => 45000.00,
+            'overtime_hourly_rate' => 500.00,
+        ]);
+        $tdsEmp->setRelation('mode', new Mode(['mode' => 'Contract']));
+        $tdsEmp->setRelation('client', null);
+
+        $tdsData = $service->getPayslipData($tdsEmp, 10, 2026, ['ot_hours' => 2]);
+        $this->assertSame(1000.0, (float) $tdsData['earnings']['overtime']['actual']);
+        $this->assertSame(46000.0, (float) $tdsData['total_earnings_actual']);
+        $this->assertSame(4600.0, (float) $tdsData['deductions']['income_tax']['actual']);
+        $this->assertSame(41400.0, (float) $tdsData['net_pay']);
+    }
+
+    public function test_employee_without_overtime_rate_or_hours_shows_zero_cleanly(): void
+    {
+        $service = new PayslipService();
+        $emp = new Employee([
+            'id' => 40,
+            'employee_name' => 'No OT Rate Staff',
+            'employee_no' => 'SZ 040',
+            'monthly_gross' => 30000.00,
+            'overtime_hourly_rate' => null,
+        ]);
+        $emp->setRelation('mode', new Mode(['mode' => 'Full Time']));
+        $emp->setRelation('client', null);
+
+        $data = $service->getPayslipData($emp, 10, 2026, ['ot_hours' => 5]);
+        $this->assertSame(5.0, (float) $data['ot_hours']);
+        $this->assertSame(0.0, (float) $data['ot_hourly_rate']);
+        $this->assertSame(0.0, (float) $data['earnings']['overtime']['full']);
+        $this->assertSame(0.0, (float) $data['earnings']['overtime']['actual']);
+        $this->assertSame('00', PayslipService::formatAmount($data['earnings']['overtime']['actual']));
+    }
+
+    public function test_hidden_sections_are_removed_from_all_payslip_views_and_pdf_renders_cleanly(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
+        $indexView = file_get_contents($baseDir . '/resources/views/backend/payslip/index.blade.php');
+        $pdfView = file_get_contents($baseDir . '/resources/views/backend/payslip/pdf.blade.php');
+        $invoiceView = file_get_contents($baseDir . '/resources/views/backend/contract-reports/invoice.blade.php');
+
+        foreach ([$indexView, $pdfView, $invoiceView] as $viewContent) {
+            $this->assertStringNotContainsString("\$earnings['lta']", $viewContent);
+            $this->assertStringNotContainsString("\$earnings['arrears']", $viewContent);
+            $this->assertStringNotContainsString("\$deductions['lwf']", $viewContent);
+            $this->assertStringNotContainsString("\$deductions['other']", $viewContent);
+            $this->assertStringContainsString("\$earnings['overtime']['actual']", $viewContent);
+        }
+
+        // Render payslip PDF Blade view with real service data
+        $service = new PayslipService();
+        $emp = new Employee([
+            'id' => 14,
+            'employee_name' => 'ANKIT KUMAR BHADOLA',
+            'employee_no' => 'SZ 014',
+            'salary_slip' => 'PF',
+            'monthly_gross' => 149865.00,
+            'basic_salary' => 75833.00,
+            'hra' => 30333.00,
+            'conveyance' => 7583.00,
+            'medical_allowance' => 7583.00,
+            'special_allowance' => 28533.00,
+            'overtime_hourly_rate' => 500.00,
+        ]);
+        $emp->setRelation('mode', new Mode(['mode' => 'Contract']));
+        $emp->setRelation('client', null);
+
+        $data = $service->getPayslipData($emp, 11, 2026, ['ot_hours' => 4]);
+        $renderedPdf = view('backend.payslip.pdf', $data)->render();
+
+        $this->assertStringContainsString('Over Time', $renderedPdf);
+        $this->assertStringContainsString('2000', $renderedPdf);
+        $this->assertStringContainsString('151865', $renderedPdf);
+        $this->assertStringContainsString('149865', $renderedPdf);
+        $this->assertStringNotContainsString('Labour Welfare Fund', $renderedPdf);
+        $this->assertStringNotContainsString('Other Deduction', $renderedPdf);
+        $this->assertStringNotContainsString('>LTA<', $renderedPdf);
+        $this->assertStringNotContainsString('>Arrears<', $renderedPdf);
+
+        $renderedInvoice = view('backend.contract-reports.invoice', $data)->render();
+        $this->assertStringContainsString('Over Time', $renderedInvoice);
+        $this->assertStringContainsString('2000', $renderedInvoice);
+        $this->assertStringNotContainsString('Labour Welfare Fund', $renderedInvoice);
+        $this->assertStringNotContainsString('Other Deduction', $renderedInvoice);
+        $this->assertStringNotContainsString('>LTA<', $renderedInvoice);
+        $this->assertStringNotContainsString('>Arrears<', $renderedInvoice);
+    }
+
+    public function test_employee_form_attendance_views_and_payslip_ui_contain_overtime_controls(): void
+    {
+        $baseDir = dirname(__DIR__, 2);
+
+        $empForm = file_get_contents($baseDir . '/resources/views/backend/employees/form.blade.php');
+        $this->assertStringContainsString('name="overtime_hourly_rate"', $empForm);
+        $this->assertStringContainsString('OT Fixed Amount (Per Hour INR)', $empForm);
+
+        $attIndex = file_get_contents($baseDir . '/resources/views/backend/attendance/index.blade.php');
+        $this->assertStringContainsString('ot_hours', $attIndex);
+        $this->assertStringContainsString('Monthly OT Entry', $attIndex);
+
+        $attMonthly = file_get_contents($baseDir . '/resources/views/backend/attendance/monthly.blade.php');
+        $this->assertStringContainsString('OT Hours / Amount', $attMonthly);
+        $this->assertStringContainsString('openMonthlyOtModal', $attMonthly);
+
+        $navWidget = file_get_contents($baseDir . '/resources/views/backend/layouts/attendance-navbar-widget.blade.php');
+        $this->assertStringContainsString('adminEditOtHours', $navWidget);
+        $this->assertStringContainsString('adminEditOtAmountPreview', $navWidget);
+
+        $payslipIndex = file_get_contents($baseDir . '/resources/views/backend/payslip/index.blade.php');
+        $this->assertStringContainsString('id="otHoursInput"', $payslipIndex);
+        $this->assertStringContainsString('id="overtimeAmountInput"', $payslipIndex);
+        $this->assertStringContainsString('id="btnSaveOt"', $payslipIndex);
+        $this->assertStringContainsString("route('admin.payslip.save-overtime')", $payslipIndex);
+    }
+
+    public function test_attendance_model_and_exports_include_ot_hours(): void
+    {
+        $att = new Attendance([
+            'attendance_date' => '2026-11-10',
+            'status' => 'present',
+            'check_in' => '09:00:00',
+            'check_out' => '18:00:00',
+            'total_work_seconds' => 28800,
+            'ot_hours' => 2.50,
+        ]);
+        $this->assertSame('2.5', $att->formatted_ot_hours);
+
+        $emp = new Employee([
+            'employee_no' => 'SZ 014',
+            'employee_name' => 'Ankit',
+            'overtime_hourly_rate' => 400.00,
+        ]);
+        $user = new User(['id' => 14, 'name' => 'Ankit', 'email' => 'ankit@example.com']);
+        $user->setRelation('employee', $emp);
+        $att->attendance_date = CarbonImmutable::parse('2026-11-10');
+        $user->setRelation('attendances', collect([$att]));
+
+        $monthlyExport = new AttendanceMonthlyExport(collect([$user]), [10], 11, 2026);
+        $headings = $monthlyExport->headings();
+        $this->assertContains('Total OT Hours', $headings);
+        $this->assertContains('OT Amount (INR)', $headings);
+        $mapped = $monthlyExport->map($user);
+        $this->assertContains('2.5', $mapped);
+        $this->assertContains('1000.00', $mapped);
+
+        $reportExport = new AttendanceReportExport(collect([$att]));
+        $this->assertContains('OT Hours', $reportExport->headings());
+        $this->assertContains('2.5', $reportExport->map($att));
+    }
+
+    public function test_payslip_save_overtime_blocks_non_admin_employee(): void
+    {
+        $controller = new PayslipController(new PayslipService());
+        $empRole = new Role(['access_level' => 'employee']);
+        $regularUser = new User([
+            'id' => 99,
+            'name' => 'Regular Staff',
+            'email' => 'staff@example.com',
+            'is_active' => 1,
+        ]);
+        $regularUser->setRelation('role', $empRole);
+
+        Auth::shouldReceive('user')->andReturn($regularUser);
+
+        $this->expectException(HttpException::class);
+        $request = Request::create('/admin/payslip/overtime', 'POST', [
+            'employee_id' => 1,
+            'month' => 11,
+            'year' => 2026,
+            'ot_hours' => 5,
+        ]);
+        $controller->saveOvertime($request);
+    }
+
+    public function test_all_modified_blade_views_compile_without_syntax_errors(): void
+    {
+        $views = [
+            'resources/views/backend/employees/form.blade.php',
+            'resources/views/backend/attendance/_monthly_ot_modal.blade.php',
+            'resources/views/backend/attendance/index.blade.php',
+            'resources/views/backend/attendance/monthly.blade.php',
+            'resources/views/backend/attendance/report.blade.php',
+            'resources/views/backend/attendance/pdf.blade.php',
+            'resources/views/backend/layouts/attendance-navbar-widget.blade.php',
+            'resources/views/backend/payslip/index.blade.php',
+            'resources/views/backend/payslip/pdf.blade.php',
+            'resources/views/backend/contract-reports/invoice.blade.php',
+        ];
+
+        $baseDir = dirname(__DIR__, 2);
+        foreach ($views as $relPath) {
+            $compiled = Blade::compileString(file_get_contents($baseDir . '/' . $relPath));
+            $this->assertNotEmpty($compiled, "Failed compiling {$relPath}");
+        }
+    }
+}

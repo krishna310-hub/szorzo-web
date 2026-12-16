@@ -385,9 +385,69 @@ class PayslipService
             $effectiveWorkDays = (float) $overrides['days_payable'];
         }
 
-        $otHours = isset($overrides['ot_hours']) && is_numeric($overrides['ot_hours'])
-            ? (float) $overrides['ot_hours']
-            : ($isHourly ? $workedHours : 0.0);
+        $attendanceOtHours = round((float) $attendances->sum('ot_hours'), 2);
+
+        $monthlyOvertimeRecord = null;
+        if (!$isHourly && $employee && $employee->id) {
+            try {
+                if (static::getConnectionResolver() && \Illuminate\Support\Facades\Schema::hasTable('employee_monthly_overtimes')) {
+                    $monthlyOvertimeRecord = \App\Models\EmployeeMonthlyOvertime::where('employee_id', $employee->id)
+                        ->where('year', $resolvedYear)
+                        ->where('month', $resolvedMonth)
+                        ->first();
+                }
+            } catch (\Throwable $e) {
+                $monthlyOvertimeRecord = null;
+            }
+        }
+
+        if ($isHourly) {
+            $otHours = $workedHours;
+            $otHourlyRate = 0.0;
+            $resolvedOvertimeAmount = 0.0;
+        } else {
+            $hasExplicitOtHours = isset($overrides['ot_hours']) && is_numeric($overrides['ot_hours']);
+            $hasExplicitOtAmount = isset($overrides['overtime_amount']) && is_numeric($overrides['overtime_amount']);
+            $hasExplicitOtRate = isset($overrides['ot_hourly_rate']) && is_numeric($overrides['ot_hourly_rate']);
+
+            $otHourlyRate = $hasExplicitOtRate
+                ? round(max(0.0, (float) $overrides['ot_hourly_rate']), 2)
+                : (float) ($employee?->overtime_hourly_rate ?? ($monthlyOvertimeRecord?->ot_hourly_rate ?? 0));
+            $otHourlyRate = round(max(0.0, $otHourlyRate), 2);
+
+            if ($hasExplicitOtHours) {
+                $otHours = round(max(0.0, (float) $overrides['ot_hours']), 2);
+            } elseif ($monthlyOvertimeRecord !== null) {
+                $otHours = round(max(0.0, (float) $monthlyOvertimeRecord->ot_hours), 2);
+            } elseif ($attendanceOtHours > 0) {
+                $otHours = $attendanceOtHours;
+            } else {
+                $otHours = 0.0;
+            }
+
+            if ($hasExplicitOtAmount) {
+                $resolvedOvertimeAmount = round(max(0.0, (float) $overrides['overtime_amount']), 2);
+            } elseif ($hasExplicitOtHours) {
+                $resolvedOvertimeAmount = ($otHours > 0 && $otHourlyRate > 0)
+                    ? round($otHours * $otHourlyRate, 2)
+                    : 0.0;
+            } elseif ($monthlyOvertimeRecord !== null) {
+                if ($monthlyOvertimeRecord->source === 'attendance' && $otHourlyRate > 0) {
+                    $resolvedOvertimeAmount = round($otHours * $otHourlyRate, 2);
+                } else {
+                    $storedAmt = (float) $monthlyOvertimeRecord->ot_amount;
+                    $resolvedOvertimeAmount = ($storedAmt > 0)
+                        ? round($storedAmt, 2)
+                        : (($otHours > 0 && $otHourlyRate > 0) ? round($otHours * $otHourlyRate, 2) : 0.0);
+                }
+            } elseif ($otHours > 0 && $otHourlyRate > 0) {
+                $resolvedOvertimeAmount = round($otHours * $otHourlyRate, 2);
+            } elseif ($employee && (float) ($employee->overtime_amount ?? 0) > 0 && $otHours == 0.0) {
+                $resolvedOvertimeAmount = round((float) $employee->overtime_amount, 2);
+            } else {
+                $resolvedOvertimeAmount = 0.0;
+            }
+        }
 
         // 7. Base Monthly Salary Resolution
         $monthlySalary = 0.0;
@@ -537,11 +597,11 @@ class PayslipService
                 $conveyanceFull = (float) ($employee->conveyance ?? 0);
                 $medicalFull = (float) ($employee->medical_allowance ?? 0);
                 $specialFull = (float) ($employee->special_allowance ?? 0);
-                $overtimeFull = (float) ($employee->overtime_amount ?? ($otHours > 0 ? round($otHours * 150) : 0));
+                $overtimeFull = 0.0;
                 $ltaFull = (float) ($employee->lta ?? 0);
                 $arrearsFull = (float) ($employee->arrears ?? 0);
                 
-                $totalEarningsFull = $basicFull + $hraFull + $conveyanceFull + $medicalFull + $specialFull + $overtimeFull + $ltaFull + $arrearsFull;
+                $totalEarningsFull = $basicFull + $hraFull + $conveyanceFull + $medicalFull + $specialFull + $ltaFull + $arrearsFull;
                 $ratio = $monthlySalary > 0 ? ($payableSalary / $monthlySalary) : 1.0;
                 
                 $basicActual = round($basicFull * $ratio, 2);
@@ -549,11 +609,12 @@ class PayslipService
                 $conveyanceActual = round($conveyanceFull * $ratio, 2);
                 $medicalActual = round($medicalFull * $ratio, 2);
                 $specialActual = round($specialFull * $ratio, 2);
-                $overtimeActual = $overtimeFull;
+                $overtimeActual = $resolvedOvertimeAmount;
                 $ltaActual = round($ltaFull * $ratio, 2);
                 $arrearsActual = $arrearsFull;
                 
-                $totalEarningsActual = $basicActual + $hraActual + $conveyanceActual + $medicalActual + $specialActual + $overtimeActual + $ltaActual + $arrearsActual;
+                $regularEarningsActual = $basicActual + $hraActual + $conveyanceActual + $medicalActual + $specialActual + $ltaActual + $arrearsActual;
+                $totalEarningsActual = $regularEarningsActual + $overtimeActual;
             } else {
                 $basicRatio = 0.50;
                 $hraRatio = 0.20;
@@ -572,9 +633,12 @@ class PayslipService
                 $conveyanceActual = 0.0;
                 $medicalActual = 0.0;
                 $specialActual = round($totalEarningsActual - $basicActual - $hraActual, 2);
-                $overtimeActual = 0.0;
+                $overtimeActual = $isHourly ? 0.0 : $resolvedOvertimeAmount;
                 $ltaActual = 0.0;
                 $arrearsActual = 0.0;
+
+                $regularEarningsActual = $basicActual + $hraActual + $conveyanceActual + $medicalActual + $specialActual + $ltaActual + $arrearsActual;
+                $totalEarningsActual = $regularEarningsActual + $overtimeActual;
             }
 
             if ($isHourly) {
@@ -598,7 +662,7 @@ class PayslipService
                 } elseif ($hasExplicitPfDeduction && empty($employee?->salary_slip) && empty($empPfNumber)) {
                     $pfDeduction = (float) $employee->pf_deduction;
                 } else {
-                    $pfDeduction = min(1800.0, round($totalEarningsActual * 0.12, 2));
+                    $pfDeduction = min(1800.0, round($regularEarningsActual * 0.12, 2));
                 }
             } else {
                 $pfDeduction = 0.0;
@@ -652,7 +716,7 @@ class PayslipService
                 $medicalFull = (float) ($employee?->medical_allowance ?? 0);
                 $specialFull = (float) ($employee?->special_allowance ?? max(0, $totalEarningsFull - $basicFull - $hraFull - $conveyanceFull - $medicalFull));
             }
-            $overtimeFull = (float) ($employee?->overtime_amount ?? ($otHours > 0 ? round($otHours * 150) : 0));
+            $overtimeFull = 0.0;
             $ltaFull = (float) ($employee?->lta ?? 0);
             $arrearsFull = (float) ($employee?->arrears ?? 0);
 
@@ -663,11 +727,12 @@ class PayslipService
             $conveyanceActual = round($conveyanceFull * $ratio, 2);
             $medicalActual = round($medicalFull * $ratio, 2);
             $specialActual = round($specialFull * $ratio, 2);
-            $overtimeActual = $overtimeFull;
+            $overtimeActual = $resolvedOvertimeAmount;
             $ltaActual = round($ltaFull * $ratio, 2);
             $arrearsActual = $arrearsFull;
 
-            $totalEarningsActual = $basicActual + $hraActual + $conveyanceActual + $medicalActual + $specialActual + $overtimeActual + $ltaActual + $arrearsActual;
+            $regularEarningsActual = $basicActual + $hraActual + $conveyanceActual + $medicalActual + $specialActual + $ltaActual + $arrearsActual;
+            $totalEarningsActual = $regularEarningsActual + $overtimeActual;
 
             // Statutory Deductions (For FTE: 12% of Basic (+ DA), capped at statutory Rs. 1,800)
             if ($hasPfMentioned) {
@@ -676,7 +741,7 @@ class PayslipService
                 } elseif ($hasExplicitPfDeduction && empty($employee?->salary_slip) && empty($empPfNumber)) {
                     $pfDeduction = (float) $employee->pf_deduction;
                 } else {
-                    $pfBase = ($basicActual > 0) ? $basicActual : round($totalEarningsActual * 0.50, 2);
+                    $pfBase = ($basicActual > 0) ? $basicActual : round($regularEarningsActual * 0.50, 2);
                     $pfDeduction = min(1800.0, round($pfBase * 0.12, 2));
                 }
             } else {
@@ -764,6 +829,13 @@ class PayslipService
 
         if (!empty($employee?->salary_remarks) && $isContractLike) {
             $remarks = $employee->salary_remarks . ' | ' . $remarks;
+        }
+        if ($overtimeActual > 0 && empty($employee?->salary_remarks)) {
+            $remarks .= sprintf(
+                ' Overtime: %s hrs = INR %s.',
+                rtrim(rtrim(number_format((float) $otHours, 2, '.', ''), '0'), '.'),
+                number_format($overtimeActual, 2)
+            );
         }
 
         // 11. Demographic and Identity Information
@@ -863,6 +935,10 @@ class PayslipService
             'pf_uan' => $pfUan,
             'esi_no' => $esiNo,
             'ot_hours' => $isHourly ? number_format($workedHours, 2) : (float) $otHours,
+            'ot_hourly_rate' => $otHourlyRate,
+            'overtime_amount' => $overtimeActual,
+            'ot_saved' => ($monthlyOvertimeRecord !== null),
+            'ot_source' => $monthlyOvertimeRecord?->source ?? ($attendanceOtHours > 0 ? 'attendance' : null),
             'lop' => $leaveDays,
             'present_days' => $presentDays,
             'absent_days' => $leaveDays,
@@ -976,6 +1052,10 @@ class PayslipService
             'pf_uan' => $employee?->pf_uan ?? 'N/A',
             'esi_no' => $employee?->esi_no ?? 'N/A',
             'ot_hours' => 0,
+            'ot_hourly_rate' => (float) ($employee?->overtime_hourly_rate ?? 0),
+            'overtime_amount' => 0.0,
+            'ot_saved' => false,
+            'ot_source' => null,
             'lop' => 0,
             'present_days' => 0,
             'absent_days' => 0,

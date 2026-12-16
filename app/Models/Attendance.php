@@ -26,6 +26,7 @@ class Attendance extends Model
         'timer_started_at',
         'break_started_at',
         'total_work_seconds',
+        'ot_hours',
         'total_break_seconds',
         'breaks',
         'check_in',
@@ -43,6 +44,7 @@ class Attendance extends Model
             'break_started_at' => 'datetime',
             'breaks' => 'array',
             'total_work_seconds' => 'integer',
+            'ot_hours' => 'decimal:2',
             'total_break_seconds' => 'integer',
         ];
     }
@@ -264,5 +266,16 @@ class Attendance extends Model
     public function getFormattedTotalBreakTimeAttribute(): string
     {
         return self::formatSecondsToTime($this->combined_break_seconds);
+    }
+
+    public function getFormattedOtHoursAttribute(): string
+    {
+        $hours = (float) ($this->ot_hours ?? 0);
+        if ($hours <= 0) {
+            return '0';
+        }
+        return $hours == (int) $hours
+            ? (string) ((int) $hours)
+            : rtrim(rtrim(number_format($hours, 2, '.', ''), '0'), '.');
     }
 }

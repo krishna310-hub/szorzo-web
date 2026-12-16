@@ -5,10 +5,12 @@ namespace App\Http\Controllers\backend;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Employee;
+use App\Models\EmployeeMonthlyOvertime;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class AttendanceTimerController extends Controller
 {
@@ -469,6 +471,21 @@ class AttendanceTimerController extends Controller
                 $attendance->total_break_seconds = ((int) $request->input('total_break_minutes')) * 60;
             }
 
+            $previousOt = (float) ($attendance->ot_hours ?? 0);
+            $hasOtCol = false;
+            try {
+                $hasOtCol = Schema::hasColumn('attendances', 'ot_hours');
+            } catch (\Throwable) {}
+
+            if ($hasOtCol && $request->has('ot_hours')) {
+                $rawOt = $request->input('ot_hours');
+                if (in_array($attendance->status, ['absent', 'on_leave'], true)) {
+                    $attendance->ot_hours = 0.0;
+                } else {
+                    $attendance->ot_hours = is_numeric($rawOt) ? round(min(24.0, max(0.0, (float) $rawOt)), 2) : 0.0;
+                }
+            }
+
             if ($attendance->check_in && $attendance->check_out) {
                 $attDate = $attendance->attendance_date?->toDateString() ?? $date;
                 $grossSecs = max(0, (int) Carbon::parse($attDate . ' ' . $attendance->check_in)->diffInSeconds(Carbon::parse($attDate . ' ' . $attendance->check_out), false));
@@ -477,6 +494,9 @@ class AttendanceTimerController extends Controller
             }
 
             $attendance->save();
+            if ($hasOtCol && $request->has('ot_hours') && abs($previousOt - (float) ($attendance->ot_hours ?? 0)) > 0.0001) {
+                EmployeeMonthlyOvertime::syncFromAttendance($employee, $date, $adminUser->id);
+            }
             $msg = "Attendance details updated for {$employee->employee_name} ({$employee->employee_no}).";
         } else {
             return response()->json(['success' => false, 'message' => 'Invalid action.'], 422);
@@ -538,6 +558,7 @@ class AttendanceTimerController extends Controller
                 'employee_no' => $employee->employee_no ?? ('SZ ' . str_pad($employee->id, 3, '0', STR_PAD_LEFT)),
                 'employee_name' => $employee->employee_name,
                 'designation' => $employee->designation ?? 'Employee',
+                'overtime_hourly_rate' => (float) ($employee->overtime_hourly_rate ?? 0),
             ],
             'attendance' => [
                 'id' => $attendance?->id,
@@ -546,6 +567,7 @@ class AttendanceTimerController extends Controller
                 'timer_status' => $timerStatus,
                 'check_in' => $attendance?->check_in ? substr((string) $attendance->check_in, 0, 5) : null,
                 'check_out' => $attendance?->check_out ? substr((string) $attendance->check_out, 0, 5) : null,
+                'ot_hours' => (float) ($attendance?->ot_hours ?? 0),
                 'total_work_seconds' => (int) ($attendance?->total_work_seconds ?? 0),
                 'current_work_seconds' => $currentWorkSeconds,
                 'total_break_seconds' => (int) ($attendance?->total_break_seconds ?? 0),

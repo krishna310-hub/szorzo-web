@@ -892,7 +892,14 @@
             value="{{ old('income_tax', $employee->income_tax ?? '') }}">
         @error('income_tax')<span class="text-danger small">{{ $message }}</span>@enderror
     </div>
-    <div class="col-md-12 mt-3">
+    <div class="col-md-4 mt-3">
+        <label for="overtime_hourly_rate" class="form-label">OT Fixed Amount (Per Hour INR)</label>
+        <input type="number" step="0.01" min="0" class="form-control" id="overtime_hourly_rate" name="overtime_hourly_rate" placeholder="e.g. 200 per OT hour"
+            value="{{ old('overtime_hourly_rate', $employee->overtime_hourly_rate ?? '') }}">
+        <small class="text-muted">Auto-multiplied by OT Hours entered in Attendance / Payslip.</small>
+        @error('overtime_hourly_rate')<span class="text-danger small">{{ $message }}</span>@enderror
+    </div>
+    <div class="col-md-8 mt-3">
         <label for="salary_remarks" class="form-label">Payslip Remarks</label>
         <input type="text" class="form-control" id="salary_remarks" name="salary_remarks" placeholder="Default: NA"
             value="{{ old('salary_remarks', $employee->salary_remarks ?? '') }}">

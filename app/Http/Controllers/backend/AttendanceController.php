@@ -4,6 +4,8 @@ use App\Exports\AttendanceReportExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAttendanceRequest;
 use App\Models\Attendance;
+use App\Models\Employee;
+use App\Models\EmployeeMonthlyOvertime;
 use App\Models\LeaveRequest;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Maatwebsite\Excel\Facades\Excel;
 
 class AttendanceController extends Controller
@@ -36,7 +39,17 @@ class AttendanceController extends Controller
         $isHoliday = \App\Models\Holiday::whereDate('date', $date)->first();
         $users = User::employedOn($date)->with(['attendances'=>fn($q)=>$q->whereDate('attendance_date',$date)])->when($filters['user_id']??null,fn($q,$id)=>$q->whereKey($id))->when($filters['resource_type']??null,fn($q,$v)=>$q->where('resource_type',$v))->orderBy('name')->paginate(50)->withQueryString();
         $recent = Attendance::eligible()->with('user')->when($filters['status']??null,fn($q,$v)=>$q->where('status',$v))->when($filters['user_id']??null,fn($q,$id)=>$q->where('user_id',$id))->latest('attendance_date')->latest('id')->paginate(20,['*'],'recent_page')->withQueryString();
-        return view('backend.attendance.index',['users'=>$users,'recent'=>$recent,'date'=>$date,'isHoliday'=>$isHoliday,'filters'=>$filters,'allUsers'=>User::employedOn($date)->orderBy('name')->get(['id','name']),'resourceTypes'=>User::employedOn($date)->whereNotNull('resource_type')->distinct()->orderBy('resource_type')->pluck('resource_type')]);
+        $otEmployees = Employee::with(['mode', 'client'])->where('status', 1)->orderBy('employee_name')->get();
+        $employeeOtRates = [];
+        foreach ($users as $u) {
+            $emp = $this->findMatchingEmployee($u, $otEmployees) ?? $u->linkedEmployee();
+            $employeeOtRates[$u->id] = [
+                'employee_id' => $emp?->id,
+                'employee_no' => $emp?->employee_no ?? '—',
+                'rate' => (float) ($emp?->overtime_hourly_rate ?? 0),
+            ];
+        }
+        return view('backend.attendance.index',['users'=>$users,'recent'=>$recent,'date'=>$date,'isHoliday'=>$isHoliday,'filters'=>$filters,'allUsers'=>User::employedOn($date)->orderBy('name')->get(['id','name']),'resourceTypes'=>User::employedOn($date)->whereNotNull('resource_type')->distinct()->orderBy('resource_type')->pluck('resource_type'),'otEmployees'=>$otEmployees,'employeeOtRates'=>$employeeOtRates]);
     }
 
     public function store(StoreAttendanceRequest $request)
@@ -44,10 +57,19 @@ class AttendanceController extends Controller
         $data = $request->validated();
         $existingUserIds=Attendance::whereDate('attendance_date',$data['attendance_date'])->whereIn('user_id',collect($data['records'])->pluck('user_id'))->pluck('user_id');
         if($existingUserIds->isNotEmpty() && ! $request->user()->can('edit',Attendance::class)) abort(403,'You do not have permission to edit existing attendance.');
-        DB::transaction(function () use ($data,$request) {
+        $hasOtCol = $this->hasOtHoursColumn();
+        DB::transaction(function () use ($data,$request,$hasOtCol) {
             foreach ($data['records'] as $record) {
                 $values = collect($record)->only(['status','check_in','check_out','remarks'])->all();
                 if (!in_array($values['status'],['present','half_day'],true)) $values['check_in']=$values['check_out']=null;
+
+                if ($hasOtCol) {
+                    $values['ot_hours'] = in_array($values['status'], ['absent', 'on_leave'], true)
+                        ? 0.0
+                        : (isset($record['ot_hours']) && is_numeric($record['ot_hours'])
+                            ? round(max(0.0, (float) $record['ot_hours']), 2)
+                            : 0.0);
+                }
                 
                 $user = User::find($record['user_id']);
                 $employee = $user?->linkedEmployee() ?? $user?->getOrCreateEmployee();
@@ -60,6 +82,8 @@ class AttendanceController extends Controller
                 if (!$attendance) {
                     $attendance = Attendance::where('user_id', $record['user_id'])->whereDate('attendance_date', $data['attendance_date'])->first();
                 }
+
+                $previousOt = (float) ($attendance?->ot_hours ?? 0);
 
                 $leaveRequestId = null;
                 if ($values['status'] === 'on_leave') {
@@ -91,6 +115,10 @@ class AttendanceController extends Controller
                 }
 
                 $attendance ? $attendance->update($saveValues) : Attendance::create($saveValues);
+
+                if ($hasOtCol && $employee && abs($previousOt - (float) ($values['ot_hours'] ?? 0)) > 0.0001) {
+                    EmployeeMonthlyOvertime::syncFromAttendance($employee, $data['attendance_date'], $request->user()->id);
+                }
             }
         });
         return back()->with('success','Attendance saved successfully.');
@@ -100,8 +128,20 @@ class AttendanceController extends Controller
     {
         $this->authorize('edit', Attendance::class);
         abort_unless(User::eligibleForAttendance()->whereKey($attendance->user_id)->exists(),404);
-        $data=$request->validate(['status'=>['required','in:'.implode(',',Attendance::STATUSES)],'check_in'=>['nullable','date_format:H:i'],'check_out'=>['nullable','date_format:H:i','after:check_in'],'remarks'=>['nullable','string','max:1000']]);
+        $data=$request->validate(['status'=>['required','in:'.implode(',',Attendance::STATUSES)],'check_in'=>['nullable','date_format:H:i'],'check_out'=>['nullable','date_format:H:i','after:check_in'],'ot_hours'=>['nullable','numeric','min:0','max:24'],'remarks'=>['nullable','string','max:1000']]);
         if (!in_array($data['status'],['present','half_day'],true)) $data['check_in']=$data['check_out']=null;
+
+        $hasOtCol = $this->hasOtHoursColumn();
+        $previousOt = (float) ($attendance->ot_hours ?? 0);
+        if ($hasOtCol) {
+            if (in_array($data['status'], ['absent', 'on_leave'], true)) {
+                $data['ot_hours'] = 0.0;
+            } elseif (array_key_exists('ot_hours', $data)) {
+                $data['ot_hours'] = is_numeric($data['ot_hours']) ? round(max(0.0, (float) $data['ot_hours']), 2) : 0.0;
+            }
+        } else {
+            unset($data['ot_hours']);
+        }
         
         if (!$attendance->employee_id && $attendance->user) {
             $attendance->employee_id = $attendance->user->linkedEmployee()?->id ?? $attendance->user->getOrCreateEmployee()->id;
@@ -131,6 +171,10 @@ class AttendanceController extends Controller
         }
 
         $attendance->update($data + ['marked_by' => $request->user()->id, 'leave_request_id' => $leaveRequestId]);
+        if ($hasOtCol && $attendance->employee_id && array_key_exists('ot_hours', $data) && abs($previousOt - (float) $data['ot_hours']) > 0.0001) {
+            $emp = $attendance->employee ?? Employee::find($attendance->employee_id);
+            EmployeeMonthlyOvertime::syncFromAttendance($emp, $attendance->attendance_date->toDateString(), $request->user()->id);
+        }
         return back()->with('success','Attendance updated successfully.');
     }
 
@@ -143,7 +187,13 @@ class AttendanceController extends Controller
         $startDate=$start->toDateString(); $endDate=$end->toDateString();
         $users=User::employedBetween($startDate,$endDate)->when($validated['user_id']??null,fn($q,$id)=>$q->whereKey($id))->with(['attendances'=>fn($q)=>$q->whereBetween('attendance_date',[$start,$end])])->orderBy('name')->paginate(25)->withQueryString();
         $holidaysMap = \App\Models\Holiday::whereYear('date', $year)->whereMonth('date', $month)->get()->keyBy(fn ($h) => (int) $h->date->day);
-        return view('backend.attendance.monthly',compact('users','days','month','year','holidaysMap')+['allUsers'=>User::employedBetween($startDate,$endDate)->orderBy('name')->get(['id','name'])]);
+        $otEmployees = Employee::with(['mode', 'client'])->where('status', 1)->orderBy('employee_name')->get();
+        $monthlyOtMap = $this->getMonthlyOvertimeMap($year, $month);
+        $userEmployeeMap = [];
+        foreach ($users as $u) {
+            $userEmployeeMap[$u->id] = $this->findMatchingEmployee($u, $otEmployees) ?? $u->linkedEmployee();
+        }
+        return view('backend.attendance.monthly',compact('users','days','month','year','holidaysMap','otEmployees','monthlyOtMap','userEmployeeMap')+['allUsers'=>User::employedBetween($startDate,$endDate)->orderBy('name')->get(['id','name'])]);
     }
 
     public function monthlyExport(Request $request, string $format = 'xlsx')
@@ -173,12 +223,74 @@ class AttendanceController extends Controller
         $monthName = date('F', mktime(0, 0, 0, $month, 1));
         $name = 'monthly-attendance-' . strtolower($monthName) . '-' . $year . '-' . now()->format('Ymd-His');
         $holidaysMap = \App\Models\Holiday::whereYear('date', $year)->whereMonth('date', $month)->get()->keyBy(fn ($h) => (int) $h->date->day);
+        $monthlyOtMap = $this->getMonthlyOvertimeMap($year, $month);
 
         return Excel::download(
-            new \App\Exports\AttendanceMonthlyExport($users, $days, $month, $year, $holidaysMap),
+            new \App\Exports\AttendanceMonthlyExport($users, $days, $month, $year, $holidaysMap, $monthlyOtMap),
             $name . '.' . $format,
             $format === 'csv' ? \Maatwebsite\Excel\Excel::CSV : \Maatwebsite\Excel\Excel::XLSX
         );
+    }
+
+    public function saveMonthlyOvertime(Request $request)
+    {
+        abort_unless(
+            $request->user()?->can('create', Attendance::class) || $request->user()?->can('edit', Attendance::class),
+            403,
+            'You do not have permission to update overtime.'
+        );
+
+        $data = $request->validate([
+            'employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'month' => ['required', 'integer', 'between:1,12'],
+            'year' => ['required', 'integer', 'between:2000,2100'],
+            'ot_hours' => ['required', 'numeric', 'min:0', 'max:500'],
+            'ot_amount' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        if (! $this->hasMonthlyOvertimeTable()) {
+            $msg = 'Overtime table not migrated yet. Please run php artisan migrate.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
+        $employee = Employee::findOrFail($data['employee_id']);
+        $rate = (float) ($employee->overtime_hourly_rate ?? 0);
+        $otHours = round((float) $data['ot_hours'], 2);
+        $otAmount = (isset($data['ot_amount']) && is_numeric($data['ot_amount']))
+            ? round((float) $data['ot_amount'], 2)
+            : round($otHours * $rate, 2);
+
+        $record = EmployeeMonthlyOvertime::saveMonthlyOvertime(
+            $employee,
+            (int) $data['year'],
+            (int) $data['month'],
+            $otHours,
+            $rate > 0 ? $rate : null,
+            $otAmount,
+            'attendance',
+            $request->user()->id
+        );
+
+        $msg = sprintf(
+            'Overtime saved for %s (%s %d): %s hrs = INR %s.',
+            $employee->employee_name,
+            date('F', mktime(0, 0, 0, (int) $data['month'], 1)),
+            (int) $data['year'],
+            rtrim(rtrim(number_format($otHours, 2, '.', ''), '0'), '.'),
+            number_format((float) $record->ot_amount, 2)
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'data' => $record,
+            ]);
+        }
+
+        return back()->with('success', $msg);
     }
 
     public function report(Request $request)
@@ -267,13 +379,16 @@ class AttendanceController extends Controller
         $totalRequiredSeconds = 0;
         $totalBreakSeconds = 0;
         $totalLunchSeconds = 0;
+        $totalOtHours = 0.0;
         $employeeTotals = [];
 
         foreach ($allFilteredRecords as $rec) {
             $workSecs = $rec->current_work_seconds;
+            $otHrs = (float) ($rec->ot_hours ?? 0);
             $totalWorkSeconds += $workSecs;
             $totalBreakSeconds += $rec->break_seconds;
             $totalLunchSeconds += $rec->lunch_seconds;
+            $totalOtHours += $otHrs;
 
             $empKey = $rec->user_id ? 'u_' . $rec->user_id : ('e_' . $rec->employee_id);
             $empFirstDate = $resolvedFirstDates[$empKey] ?? null;
@@ -304,6 +419,7 @@ class AttendanceController extends Controller
                     'email' => $rec->user?->email ?? $rec->employee?->official_mail ?? '—',
                     'total_work_seconds' => 0,
                     'total_required_seconds' => 0,
+                    'total_ot_hours' => 0.0,
                     'total_break_seconds' => 0,
                     'total_lunch_seconds' => 0,
                     'total_combined_seconds' => 0,
@@ -318,6 +434,7 @@ class AttendanceController extends Controller
             }
             $employeeTotals[$empKey]['total_work_seconds'] += $workSecs;
             $employeeTotals[$empKey]['total_required_seconds'] += $dayReqSecs;
+            $employeeTotals[$empKey]['total_ot_hours'] += $otHrs;
             $employeeTotals[$empKey]['total_break_seconds'] += $rec->break_seconds;
             $employeeTotals[$empKey]['total_lunch_seconds'] += $rec->lunch_seconds;
             $employeeTotals[$empKey]['total_combined_seconds'] += $rec->combined_break_seconds;
@@ -359,6 +476,7 @@ class AttendanceController extends Controller
         $timeMetrics = [
             'total_work_seconds' => $totalWorkSeconds,
             'total_required_seconds' => $totalRequiredSeconds,
+            'total_ot_hours' => round($totalOtHours, 2),
             'total_work_time' => Attendance::formatSecondsToTime($totalWorkSeconds),
             'total_required_time' => Attendance::formatSecondsToTime($totalRequiredSeconds),
             'total_work_formatted' => Attendance::formatSecondsHuman($totalWorkSeconds),
@@ -372,5 +490,60 @@ class AttendanceController extends Controller
         ];
 
         return [$records,$filters,User::eligibleForAttendance()->orderBy('name')->get(['id','name']),$summary,$timeMetrics,$employeeTotals];
+    }
+
+    private function hasOtHoursColumn(): bool
+    {
+        try {
+            return Schema::hasColumn('attendances', 'ot_hours');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function hasMonthlyOvertimeTable(): bool
+    {
+        try {
+            return Schema::hasTable('employee_monthly_overtimes');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function getMonthlyOvertimeMap(int $year, int $month)
+    {
+        try {
+            if (! $this->hasMonthlyOvertimeTable()) {
+                return collect();
+            }
+            return EmployeeMonthlyOvertime::where('year', $year)
+                ->where('month', $month)
+                ->get()
+                ->keyBy('employee_id');
+        } catch (\Throwable) {
+            return collect();
+        }
+    }
+
+    private function findMatchingEmployee(User $user, $employees): ?Employee
+    {
+        $email = mb_strtolower(trim((string) $user->email));
+        if ($email !== '') {
+            $match = $employees->first(function ($emp) use ($email) {
+                return mb_strtolower(trim((string) $emp->official_mail)) === $email
+                    || mb_strtolower(trim((string) $emp->personal_mail)) === $email;
+            });
+            if ($match) {
+                return $match;
+            }
+        }
+        if (! empty($user->ref)) {
+            $match = $employees->firstWhere('employee_no', $user->ref);
+            if ($match) {
+                return $match;
+            }
+        }
+        $name = mb_strtolower(trim((string) $user->name));
+        return $name !== '' ? $employees->first(fn ($emp) => mb_strtolower(trim((string) $emp->employee_name)) === $name) : null;
     }
 }

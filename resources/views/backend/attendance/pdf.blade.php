@@ -189,6 +189,9 @@
                     <td class="mono">{{ $a->check_out ? substr((string)$a->check_out, 0, 5) : '—' }}</td>
                     <td class="mono">
                         <strong>{{ $a->formatted_work_time }}</strong>
+                        @if((float) ($a->ot_hours ?? 0) > 0)
+                            <br><span style="color: #2563eb; font-size: 7px;">OT: {{ $a->formatted_ot_hours }}h</span>
+                        @endif
                     </td>
                     <td class="mono" style="color: #0284c7;">
                         <strong>{{ $empTot ? ($empTot['formatted_work_time'] . ' / ' . $empTot['formatted_required_time']) : '—' }}</strong>

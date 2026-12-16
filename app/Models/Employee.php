@@ -148,6 +148,7 @@ class Employee extends Model
         'medical_allowance',
         'special_allowance',
         'overtime_amount',
+        'overtime_hourly_rate',
         'lta',
         'arrears',
         'pf_deduction',
@@ -172,6 +173,7 @@ class Employee extends Model
         'medical_allowance' => 'decimal:2',
         'special_allowance' => 'decimal:2',
         'overtime_amount' => 'decimal:2',
+        'overtime_hourly_rate' => 'decimal:2',
         'lta' => 'decimal:2',
         'arrears' => 'decimal:2',
         'pf_deduction' => 'decimal:2',
@@ -208,6 +210,11 @@ class Employee extends Model
     public function attendances()
     {
         return $this->hasMany(Attendance::class);
+    }
+
+    public function monthlyOvertimes()
+    {
+        return $this->hasMany(EmployeeMonthlyOvertime::class);
     }
 
     public function linkedUser(): ?User

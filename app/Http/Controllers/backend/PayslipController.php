@@ -198,6 +198,74 @@ class PayslipController extends Controller
     }
 
     /**
+     * Save monthly overtime hours and auto-calculated amount for an employee.
+     */
+    public function saveOvertime(Request $request)
+    {
+        $currentUser = Auth::user();
+        $this->ensureAccess($currentUser);
+        abort_unless($this->canManageAll($currentUser), 403, 'Unauthorized. Only administrators can update overtime.');
+
+        $data = $request->validate([
+            'employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'month' => ['required', 'integer', 'between:1,12'],
+            'year' => ['required', 'integer', 'between:2000,2100'],
+            'ot_hours' => ['required', 'numeric', 'min:0', 'max:500'],
+            'overtime_amount' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        if (! \Illuminate\Support\Facades\Schema::hasTable('employee_monthly_overtimes')) {
+            $msg = 'Overtime storage table not migrated yet. Please run php artisan migrate.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
+        $employee = Employee::findOrFail($data['employee_id']);
+        $rate = (float) ($employee->overtime_hourly_rate ?? 0);
+        $otHours = round((float) $data['ot_hours'], 2);
+        $otAmount = (isset($data['overtime_amount']) && is_numeric($data['overtime_amount']))
+            ? round((float) $data['overtime_amount'], 2)
+            : round($otHours * $rate, 2);
+
+        $record = \App\Models\EmployeeMonthlyOvertime::saveMonthlyOvertime(
+            $employee,
+            (int) $data['year'],
+            (int) $data['month'],
+            $otHours,
+            $rate > 0 ? $rate : null,
+            $otAmount,
+            'payslip',
+            $currentUser->id
+        );
+
+        $msg = sprintf(
+            'Overtime saved for %s: %s hrs = INR %s.',
+            $employee->employee_name,
+            rtrim(rtrim(number_format($otHours, 2, '.', ''), '0'), '.'),
+            number_format((float) $record->ot_amount, 2)
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'data' => $record,
+            ]);
+        }
+
+        return redirect()->route('admin.payslip.index', array_filter([
+            'employee_id' => $employee->id,
+            'month' => (int) $data['month'],
+            'year' => (int) $data['year'],
+            'period_type' => $request->input('period_type'),
+            'from_date' => $request->input('from_date'),
+            'to_date' => $request->input('to_date'),
+            'absent_days' => $request->input('absent_days'),
+        ], fn ($v) => $v !== null && $v !== ''))->with('success', $msg);
+    }
+
+    /**
      * Check if user has administrative rights to manage and view all employees' payslips.
      */
     public function canManageAll(?User $user = null): bool

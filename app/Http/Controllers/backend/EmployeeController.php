@@ -270,6 +270,7 @@ class EmployeeController extends Controller
             'monthly_gross' => 'prohibited',
             'basic_salary' => 'prohibited',
             'hra' => 'prohibited',
+            'overtime_hourly_rate' => 'prohibited',
             'previous_company_offer_letters' => 'prohibited',
             'relieving_letters' => 'prohibited',
             'pay_slips' => 'prohibited',
@@ -292,7 +293,7 @@ class EmployeeController extends Controller
             $data['offer_letter'], $data['intent_letter'], $data['official_mail'],
             $data['monthly_gross'], $data['basic_salary'], $data['hra'],
             $data['conveyance'], $data['medical_allowance'], $data['special_allowance'],
-            $data['overtime_amount'], $data['lta'], $data['arrears'],
+            $data['overtime_amount'], $data['overtime_hourly_rate'], $data['lta'], $data['arrears'],
             $data['pf_deduction'], $data['esi_deduction'], $data['pt_deduction'],
             $data['income_tax'], $data['salary_advance'], $data['fines'],
             $data['labour_welfare_fund'], $data['other_deductions'], $data['salary_remarks'],
@@ -580,6 +581,7 @@ class EmployeeController extends Controller
             'medical_allowance' => 'nullable|numeric|min:0',
             'special_allowance' => 'nullable|numeric|min:0',
             'overtime_amount' => 'nullable|numeric|min:0',
+            'overtime_hourly_rate' => 'nullable|numeric|min:0',
             'lta' => 'nullable|numeric|min:0',
             'arrears' => 'nullable|numeric|min:0',
             'pf_deduction' => 'nullable|numeric|min:0',
@@ -596,6 +598,14 @@ class EmployeeController extends Controller
         if (! $requiresContractDates) {
             $data['contract_from_date'] = null;
             $data['contract_to_date'] = null;
+        }
+
+        try {
+            if (! \Illuminate\Support\Facades\Schema::hasColumn('employees', 'overtime_hourly_rate')) {
+                unset($data['overtime_hourly_rate']);
+            }
+        } catch (\Throwable $e) {
+            unset($data['overtime_hourly_rate']);
         }
 
         return $data;

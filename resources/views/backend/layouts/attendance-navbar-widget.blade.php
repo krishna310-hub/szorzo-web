@@ -367,7 +367,12 @@
                                     <label class="form-label fs-12 mb-1">Break Duration (Mins)</label>
                                     <input type="number" min="0" class="form-control form-control-sm" id="adminEditBreakMins" placeholder="e.g. 45">
                                 </div>
-                                <div class="col-12">
+                                <div class="col-md-4">
+                                    <label class="form-label fs-12 mb-1">OT Hours</label>
+                                    <input type="number" step="0.25" min="0" max="24" class="form-control form-control-sm" id="adminEditOtHours" placeholder="0">
+                                    <small class="text-muted d-block mt-1" id="adminEditOtAmountPreview">OT: ₹0.00</small>
+                                </div>
+                                <div class="col-md-8">
                                     <label class="form-label fs-12 mb-1">Remarks / Note</label>
                                     <input type="text" class="form-control form-control-sm" id="adminEditRemarks" placeholder="Optional remarks...">
                                 </div>
@@ -740,6 +745,11 @@ window.attendanceTimer = (function() {
         document.getElementById('adminEditStatus').value = att.status || 'present';
         document.getElementById('adminEditRemarks').value = att.remarks || '';
         document.getElementById('adminEditBreakMins').value = Math.round((att.total_break_seconds || 0) / 60);
+        const otInput = document.getElementById('adminEditOtHours');
+        if (otInput) {
+            otInput.value = (parseFloat(att.ot_hours || 0) > 0) ? parseFloat(att.ot_hours) : '';
+            updateAdminOtPreview();
+        }
 
         // Live Clock
         adminWorkSecs = parseInt(att.current_work_seconds || 0, 10);
@@ -802,6 +812,7 @@ window.attendanceTimer = (function() {
         const status = document.getElementById('adminEditStatus')?.value;
         const remarks = document.getElementById('adminEditRemarks')?.value;
         const total_break_minutes = document.getElementById('adminEditBreakMins')?.value;
+        const ot_hours = document.getElementById('adminEditOtHours')?.value;
 
         try {
             const res = await fetch(`{{ url('admin/attendance-timer/admin/employee') }}/${empId}/action`, {
@@ -818,7 +829,8 @@ window.attendanceTimer = (function() {
                     check_out,
                     status,
                     remarks,
-                    total_break_minutes
+                    total_break_minutes,
+                    ot_hours
                 })
             });
             const result = await res.json();
@@ -837,9 +849,28 @@ window.attendanceTimer = (function() {
         }
     }
 
+    function updateAdminOtPreview() {
+        const otInput = document.getElementById('adminEditOtHours');
+        const preview = document.getElementById('adminEditOtAmountPreview');
+        if (!otInput || !preview) return;
+        const rate = parseFloat(selectedAdminEmp?.employee?.overtime_hourly_rate || 0) || 0;
+        const hrs = parseFloat(otInput.value || 0) || 0;
+        if (hrs > 0 && rate > 0) {
+            preview.className = 'text-success fw-semibold d-block mt-1';
+            preview.textContent = `Auto OT: ₹${(hrs * rate).toFixed(2)} (@ ₹${rate.toFixed(2)}/hr)`;
+        } else if (rate > 0) {
+            preview.className = 'text-muted d-block mt-1';
+            preview.textContent = `Rate: ₹${rate.toFixed(2)}/hr`;
+        } else {
+            preview.className = 'text-muted d-block mt-1';
+            preview.textContent = 'OT: ₹0.00';
+        }
+    }
+
     // Auto-init on page load
     document.addEventListener('DOMContentLoaded', function() {
         ensureModalInBody();
+        document.getElementById('adminEditOtHours')?.addEventListener('input', updateAdminOtPreview);
 
         if (isPersonalTimerActive) {
             startTicker();
