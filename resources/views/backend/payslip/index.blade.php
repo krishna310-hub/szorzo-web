@@ -526,7 +526,7 @@
                                         </tr>
                                         <tr>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ $earnings['overtime']['label'] }}</td>
-                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['overtime']['full']) }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;" id="payslipPreviewOvertimeFull">{{ \App\Services\PayslipService::formatAmount($earnings['overtime']['full']) }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;" id="payslipPreviewOvertimeActual">{{ \App\Services\PayslipService::formatAmount($earnings['overtime']['actual']) }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['fines']['label'] }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['fines']['actual']) }}</td>
@@ -554,7 +554,7 @@
                                         </tr>
                                         <tr style="font-weight: bold;">
                                             <td style="border: 1px solid #000; padding: 6px 10px;">Total Earnings: INR.</td>
-                                            <td style="border: 1px solid #000; padding: 6px 10px;">{{ \App\Services\PayslipService::formatAmount($total_earnings_full) }}</td>
+                                            <td style="border: 1px solid #000; padding: 6px 10px;" id="payslipPreviewTotalEarningsFull">{{ \App\Services\PayslipService::formatAmount($total_earnings_full) }}</td>
                                             <td style="border: 1px solid #000; padding: 6px 10px;" id="payslipPreviewTotalEarningsActual">{{ \App\Services\PayslipService::formatAmount($total_earnings_actual) }}</td>
                                             <td style="border: 1px solid #000; padding: 6px 10px;">Total Deductions: INR.</td>
                                             <td style="border: 1px solid #000; padding: 6px 10px;" id="payslipPreviewTotalDeductionsActual">{{ \App\Services\PayslipService::formatAmount($total_deductions_actual) }}</td>
@@ -656,6 +656,7 @@
             'July', 'August', 'September', 'October', 'November', 'December'
         ];
 
+        const baseRegularEarningsFull = {{ (float) (($total_earnings_full ?? 0) - ($earnings['overtime']['full'] ?? 0)) }};
         const baseRegularEarnings = {{ (float) (($total_earnings_actual ?? 0) - ($earnings['overtime']['actual'] ?? 0)) }};
         const isTdsSlip = {{ strtoupper(trim((string) ($employee?->salary_slip ?? ($candidate?->salary_slip ?? '')))) === 'TDS' ? 'true' : 'false' }};
         const baseNonTdsDeductions = {{ (float) (($total_deductions_actual ?? 0) - ($deductions['others_pf_er_ee']['actual'] ?? 0) - (strtoupper(trim((string) ($employee?->salary_slip ?? ($candidate?->salary_slip ?? '')))) === 'TDS' ? ($deductions['income_tax']['actual'] ?? 0) : 0)) }};
@@ -707,13 +708,16 @@
 
             const othersPfAmt = othersPfErEeInput ? Math.max(0, parseFloat(othersPfErEeInput.value || '0') || 0) : 0;
 
+            const newTotalEarningsFull = isHourlyEmployee ? baseRegularEarningsFull : (baseRegularEarningsFull + otAmt);
             const newTotalEarnings = isHourlyEmployee ? baseRegularEarnings : (baseRegularEarnings + otAmt);
             const newTds = isTdsSlip ? Math.round(newTotalEarnings * 0.10 * 100) / 100 : 0;
             const newTotalDed = baseNonTdsDeductions + othersPfAmt + (isTdsSlip ? newTds : 0);
             const newNetPay = Math.max(0, Math.round((newTotalEarnings - newTotalDed) * 100) / 100);
 
             const elOtHours = document.getElementById('payslipPreviewOtHours');
+            const elOtFull = document.getElementById('payslipPreviewOvertimeFull');
             const elOtAct = document.getElementById('payslipPreviewOvertimeActual');
+            const elEarnFullTot = document.getElementById('payslipPreviewTotalEarningsFull');
             const elEarnTot = document.getElementById('payslipPreviewTotalEarningsActual');
             const elTaxAct = document.getElementById('payslipPreviewIncomeTaxActual');
             const elOthersPfAct = document.getElementById('payslipPreviewOthersPfErEeActual');
@@ -724,7 +728,9 @@
 
             if (!isHourlyEmployee) {
                 if (elOtHours) elOtHours.textContent = formatHoursDisplay(hrs);
+                if (elOtFull) elOtFull.textContent = formatPayslipAmount(otAmt);
                 if (elOtAct) elOtAct.textContent = formatPayslipAmount(otAmt);
+                if (elEarnFullTot) elEarnFullTot.textContent = formatPayslipAmount(newTotalEarningsFull);
                 if (elEarnTot) elEarnTot.textContent = formatPayslipAmount(newTotalEarnings);
             }
             if (isTdsSlip && elTaxAct) elTaxAct.textContent = formatPayslipAmount(newTds);

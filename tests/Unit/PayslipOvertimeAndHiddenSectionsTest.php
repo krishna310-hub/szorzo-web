@@ -43,17 +43,17 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $emp->setRelation('mode', $contractMode);
         $emp->setRelation('client', null);
 
-        // 4 OT hours @ ₹500/hr = ₹2,000 Actual (Full stays 00)
+        // 4 OT hours @ ₹500/hr = ₹2,000 in both Full and Actual columns
         $data = $service->getPayslipData($emp, 11, 2026, ['ot_hours' => 4]);
 
         $this->assertSame(4.0, (float) $data['ot_hours']);
         $this->assertSame(500.0, (float) $data['ot_hourly_rate']);
-        $this->assertSame(0.0, (float) $data['earnings']['overtime']['full']);
-        $this->assertSame('00', PayslipService::formatAmount($data['earnings']['overtime']['full']));
+        $this->assertSame(2000.0, (float) $data['earnings']['overtime']['full']);
+        $this->assertSame('2000', PayslipService::formatAmount($data['earnings']['overtime']['full']));
         $this->assertSame(2000.0, (float) $data['earnings']['overtime']['actual']);
         $this->assertSame('2000', PayslipService::formatAmount($data['earnings']['overtime']['actual']));
 
-        $this->assertSame(149865.0, (float) $data['total_earnings_full']);
+        $this->assertSame(151865.0, (float) $data['total_earnings_full']);
         $this->assertSame(151865.0, (float) $data['total_earnings_actual']);
         $this->assertSame(1800.0, (float) $data['deductions']['pf']['actual']);
         $this->assertSame(200.0, (float) $data['deductions']['pt']['actual']);
@@ -82,9 +82,9 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $data = $service->getPayslipData($emp, 11, 2026, ['ot_hours' => 4.5]);
 
         $this->assertSame(4.5, (float) $data['ot_hours']);
-        $this->assertSame(0.0, (float) $data['earnings']['overtime']['full']);
+        $this->assertSame(1125.0, (float) $data['earnings']['overtime']['full']);
         $this->assertSame(1125.0, (float) $data['earnings']['overtime']['actual']);
-        $this->assertSame(10000.0, (float) $data['total_earnings_full']);
+        $this->assertSame(11125.0, (float) $data['total_earnings_full']);
         $this->assertSame(11125.0, (float) $data['total_earnings_actual']);
         // PF calculated on regular earnings (10000 * 12% = 1200), not on overtime
         $this->assertSame(1200.0, (float) $data['deductions']['pf']['actual']);
@@ -114,9 +114,9 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $fteEmp->setRelation('client', null);
 
         $fteData = $service->getPayslipData($fteEmp, 10, 2026, ['ot_hours' => 3]);
-        $this->assertSame(0.0, (float) $fteData['earnings']['overtime']['full']);
+        $this->assertSame(900.0, (float) $fteData['earnings']['overtime']['full']);
         $this->assertSame(900.0, (float) $fteData['earnings']['overtime']['actual']);
-        $this->assertSame(40000.0, (float) $fteData['total_earnings_full']);
+        $this->assertSame(40900.0, (float) $fteData['total_earnings_full']);
         $this->assertSame(40900.0, (float) $fteData['total_earnings_actual']);
         $this->assertSame(1800.0, (float) $fteData['deductions']['pf']['actual']);
         $this->assertSame(200.0, (float) $fteData['deductions']['pt']['actual']);
@@ -136,7 +136,9 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $tdsEmp->setRelation('client', null);
 
         $tdsData = $service->getPayslipData($tdsEmp, 10, 2026, ['ot_hours' => 2]);
+        $this->assertSame(1000.0, (float) $tdsData['earnings']['overtime']['full']);
         $this->assertSame(1000.0, (float) $tdsData['earnings']['overtime']['actual']);
+        $this->assertSame(46000.0, (float) $tdsData['total_earnings_full']);
         $this->assertSame(46000.0, (float) $tdsData['total_earnings_actual']);
         $this->assertSame(4600.0, (float) $tdsData['deductions']['income_tax']['actual']);
         $this->assertSame(41400.0, (float) $tdsData['net_pay']);
@@ -176,6 +178,7 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
             $this->assertStringContainsString("\$deductions['lwf']", $viewContent);
             $this->assertStringContainsString("\$deductions['other']", $viewContent);
             $this->assertStringContainsString("\$deductions['others_pf_er_ee']", $viewContent);
+            $this->assertStringContainsString("\$earnings['overtime']['full']", $viewContent);
             $this->assertStringContainsString("\$earnings['overtime']['actual']", $viewContent);
         }
 
@@ -211,7 +214,8 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
 
         $renderedPdf = view('backend.payslip.pdf', $data)->render();
         $this->assertStringContainsString('Over Time', $renderedPdf);
-        $this->assertStringContainsString('2000', $renderedPdf);
+        $this->assertMatchesRegularExpression('/Over Time<\/td>\s*<td[^>]*>2000<\/td>\s*<td[^>]*>2000<\/td>/', $renderedPdf);
+        $this->assertMatchesRegularExpression('/Total Earnings: INR\.<\/td>\s*<td[^>]*>151865<\/td>\s*<td[^>]*>151865<\/td>/', $renderedPdf);
         $this->assertStringContainsString('LTA', $renderedPdf);
         $this->assertStringContainsString('Arrears', $renderedPdf);
         $this->assertStringContainsString('Labour Welfare Fund', $renderedPdf);
@@ -223,6 +227,8 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
 
         $renderedInvoice = view('backend.contract-reports.invoice', $data)->render();
         $this->assertStringContainsString('Over Time', $renderedInvoice);
+        $this->assertMatchesRegularExpression('/Over Time<\/td>\s*<td[^>]*>2000<\/td>\s*<td[^>]*>2000<\/td>/', $renderedInvoice);
+        $this->assertMatchesRegularExpression('/Total Earnings: INR\.<\/td>\s*<td[^>]*>151865<\/td>\s*<td[^>]*>151865<\/td>/', $renderedInvoice);
         $this->assertStringContainsString('LTA', $renderedInvoice);
         $this->assertStringContainsString('Arrears', $renderedInvoice);
         $this->assertStringContainsString('Labour Welfare Fund', $renderedInvoice);
@@ -287,6 +293,9 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $this->assertStringContainsString('id="otHoursInput"', $payslipIndex);
         $this->assertStringContainsString('id="overtimeAmountInput"', $payslipIndex);
         $this->assertStringContainsString('id="othersPfErEeInput"', $payslipIndex);
+        $this->assertStringContainsString('id="payslipPreviewOvertimeFull"', $payslipIndex);
+        $this->assertStringContainsString('id="payslipPreviewOvertimeActual"', $payslipIndex);
+        $this->assertStringContainsString('id="payslipPreviewTotalEarningsFull"', $payslipIndex);
         $this->assertStringContainsString('id="payslipPreviewOthersPfErEeActual"', $payslipIndex);
         $this->assertStringContainsString('id="btnSaveOt"', $payslipIndex);
         $this->assertStringContainsString("route('admin.payslip.save-overtime')", $payslipIndex);

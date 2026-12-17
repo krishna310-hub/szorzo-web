@@ -609,11 +609,11 @@ class PayslipService
                 $conveyanceFull = (float) ($employee->conveyance ?? 0);
                 $medicalFull = (float) ($employee->medical_allowance ?? 0);
                 $specialFull = (float) ($employee->special_allowance ?? 0);
-                $overtimeFull = 0.0;
+                $overtimeFull = $resolvedOvertimeAmount;
                 $ltaFull = (float) ($employee->lta ?? 0);
                 $arrearsFull = (float) ($employee->arrears ?? 0);
                 
-                $totalEarningsFull = $basicFull + $hraFull + $conveyanceFull + $medicalFull + $specialFull + $ltaFull + $arrearsFull;
+                $totalEarningsFull = $basicFull + $hraFull + $conveyanceFull + $medicalFull + $specialFull + $overtimeFull + $ltaFull + $arrearsFull;
                 $ratio = $monthlySalary > 0 ? ($payableSalary / $monthlySalary) : 1.0;
                 
                 $basicActual = round($basicFull * $ratio, 2);
@@ -636,9 +636,11 @@ class PayslipService
                 $conveyanceFull = 0.0;
                 $medicalFull = 0.0;
                 $specialFull = $isHourly ? 0.0 : round($totalEarningsFull - $basicFull - $hraFull, 2);
-                $overtimeFull = 0.0;
+                $overtimeFull = $isHourly ? 0.0 : $resolvedOvertimeAmount;
                 $ltaFull = 0.0;
                 $arrearsFull = 0.0;
+
+                $totalEarningsFull = $isHourly ? 0.0 : ($basicFull + $hraFull + $conveyanceFull + $medicalFull + $specialFull + $overtimeFull + $ltaFull + $arrearsFull);
 
                 $basicActual = round($totalEarningsActual * $basicRatio, 2);
                 $hraActual = round($totalEarningsActual * $hraRatio, 2);
@@ -729,7 +731,7 @@ class PayslipService
                 $medicalFull = (float) ($employee?->medical_allowance ?? 0);
                 $specialFull = (float) ($employee?->special_allowance ?? max(0, $totalEarningsFull - $basicFull - $hraFull - $conveyanceFull - $medicalFull));
             }
-            $overtimeFull = 0.0;
+            $overtimeFull = $resolvedOvertimeAmount;
             $ltaFull = (float) ($employee?->lta ?? 0);
             $arrearsFull = (float) ($employee?->arrears ?? 0);
 
@@ -744,6 +746,7 @@ class PayslipService
             $ltaActual = round($ltaFull * $ratio, 2);
             $arrearsActual = $arrearsFull;
 
+            $totalEarningsFull = $basicFull + $hraFull + $conveyanceFull + $medicalFull + $specialFull + $overtimeFull + $ltaFull + $arrearsFull;
             $regularEarningsActual = $basicActual + $hraActual + $conveyanceActual + $medicalActual + $specialActual + $ltaActual + $arrearsActual;
             $totalEarningsActual = $regularEarningsActual + $overtimeActual;
 
