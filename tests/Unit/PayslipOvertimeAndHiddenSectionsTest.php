@@ -163,7 +163,7 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $this->assertSame('00', PayslipService::formatAmount($data['earnings']['overtime']['actual']));
     }
 
-    public function test_hidden_sections_are_removed_from_all_payslip_views_and_pdf_renders_cleanly(): void
+    public function test_restored_rows_and_others_pf_er_ee_column_render_across_all_payslip_views(): void
     {
         $baseDir = dirname(__DIR__, 2);
         $indexView = file_get_contents($baseDir . '/resources/views/backend/payslip/index.blade.php');
@@ -171,14 +171,15 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $invoiceView = file_get_contents($baseDir . '/resources/views/backend/contract-reports/invoice.blade.php');
 
         foreach ([$indexView, $pdfView, $invoiceView] as $viewContent) {
-            $this->assertStringNotContainsString("\$earnings['lta']", $viewContent);
-            $this->assertStringNotContainsString("\$earnings['arrears']", $viewContent);
-            $this->assertStringNotContainsString("\$deductions['lwf']", $viewContent);
-            $this->assertStringNotContainsString("\$deductions['other']", $viewContent);
+            $this->assertStringContainsString("\$earnings['lta']", $viewContent);
+            $this->assertStringContainsString("\$earnings['arrears']", $viewContent);
+            $this->assertStringContainsString("\$deductions['lwf']", $viewContent);
+            $this->assertStringContainsString("\$deductions['other']", $viewContent);
+            $this->assertStringContainsString("\$deductions['others_pf_er_ee']", $viewContent);
             $this->assertStringContainsString("\$earnings['overtime']['actual']", $viewContent);
         }
 
-        // Render payslip PDF Blade view with real service data
+        // Render payslip PDF and Contract Invoice Blade views with real service data
         $service = new PayslipService();
         $emp = new Employee([
             'id' => 14,
@@ -196,25 +197,68 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $emp->setRelation('mode', new Mode(['mode' => 'Contract']));
         $emp->setRelation('client', null);
 
-        $data = $service->getPayslipData($emp, 11, 2026, ['ot_hours' => 4]);
-        $renderedPdf = view('backend.payslip.pdf', $data)->render();
+        $data = $service->getPayslipData($emp, 11, 2026, [
+            'ot_hours' => 4,
+            'others_pf_er_ee' => 3600,
+        ]);
 
+        // Others ( PF ER + EE ) = 3600 adds to Total Deductions (2000 + 3600 = 5600) and subtracts from Net Pay (151865 - 5600 = 146265)
+        $this->assertSame(3600.0, (float) $data['others_pf_er_ee']);
+        $this->assertSame(3600.0, (float) $data['deductions']['others_pf_er_ee']['actual']);
+        $this->assertSame('Others ( PF ER + EE )', $data['deductions']['others_pf_er_ee']['label']);
+        $this->assertSame(5600.0, (float) $data['total_deductions_actual']);
+        $this->assertSame(146265.0, (float) $data['net_pay']);
+
+        $renderedPdf = view('backend.payslip.pdf', $data)->render();
         $this->assertStringContainsString('Over Time', $renderedPdf);
         $this->assertStringContainsString('2000', $renderedPdf);
-        $this->assertStringContainsString('151865', $renderedPdf);
-        $this->assertStringContainsString('149865', $renderedPdf);
-        $this->assertStringNotContainsString('Labour Welfare Fund', $renderedPdf);
-        $this->assertStringNotContainsString('Other Deduction', $renderedPdf);
-        $this->assertStringNotContainsString('>LTA<', $renderedPdf);
-        $this->assertStringNotContainsString('>Arrears<', $renderedPdf);
+        $this->assertStringContainsString('LTA', $renderedPdf);
+        $this->assertStringContainsString('Arrears', $renderedPdf);
+        $this->assertStringContainsString('Labour Welfare Fund', $renderedPdf);
+        $this->assertStringContainsString('Other Deduction', $renderedPdf);
+        $this->assertStringContainsString('Others ( PF ER + EE )', $renderedPdf);
+        $this->assertStringContainsString('3600', $renderedPdf);
+        $this->assertStringContainsString('5600', $renderedPdf);
+        $this->assertStringContainsString('146265', $renderedPdf);
 
         $renderedInvoice = view('backend.contract-reports.invoice', $data)->render();
         $this->assertStringContainsString('Over Time', $renderedInvoice);
-        $this->assertStringContainsString('2000', $renderedInvoice);
-        $this->assertStringNotContainsString('Labour Welfare Fund', $renderedInvoice);
-        $this->assertStringNotContainsString('Other Deduction', $renderedInvoice);
-        $this->assertStringNotContainsString('>LTA<', $renderedInvoice);
-        $this->assertStringNotContainsString('>Arrears<', $renderedInvoice);
+        $this->assertStringContainsString('LTA', $renderedInvoice);
+        $this->assertStringContainsString('Arrears', $renderedInvoice);
+        $this->assertStringContainsString('Labour Welfare Fund', $renderedInvoice);
+        $this->assertStringContainsString('Other Deduction', $renderedInvoice);
+        $this->assertStringContainsString('Others ( PF ER + EE )', $renderedInvoice);
+        $this->assertStringContainsString('3600', $renderedInvoice);
+        $this->assertStringContainsString('146265', $renderedInvoice);
+    }
+
+    public function test_others_pf_er_ee_defaults_from_employee_profile_and_supports_zero(): void
+    {
+        $service = new PayslipService();
+        $emp = new Employee([
+            'id' => 51,
+            'employee_name' => 'PF ER EE Staff',
+            'employee_no' => 'SZ 051',
+            'salary_slip' => 'PF',
+            'monthly_gross' => 40000.00,
+            'basic_salary' => 20000.00,
+            'hra' => 8000.00,
+            'special_allowance' => 12000.00,
+            'others_pf_er_ee' => 1800.00,
+        ]);
+        $emp->setRelation('mode', new Mode(['mode' => 'Full Time']));
+        $emp->setRelation('client', null);
+
+        $dataDefault = $service->getPayslipData($emp, 11, 2026);
+        $this->assertSame(1800.0, (float) $dataDefault['deductions']['others_pf_er_ee']['actual']);
+        $this->assertSame(3800.0, (float) $dataDefault['total_deductions_actual']); // 1800 PF + 200 PT + 1800 Others
+        $this->assertSame(36200.0, (float) $dataDefault['net_pay']);
+
+        $dataZeroOverride = $service->getPayslipData($emp, 11, 2026, ['others_pf_er_ee' => 0]);
+        $this->assertSame(0.0, (float) $dataZeroOverride['deductions']['others_pf_er_ee']['actual']);
+        $this->assertSame('00', PayslipService::formatAmount($dataZeroOverride['deductions']['others_pf_er_ee']['actual']));
+        $this->assertSame(2000.0, (float) $dataZeroOverride['total_deductions_actual']);
+        $this->assertSame(38000.0, (float) $dataZeroOverride['net_pay']);
     }
 
     public function test_employee_form_attendance_views_and_payslip_ui_contain_overtime_controls(): void
@@ -224,6 +268,8 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $empForm = file_get_contents($baseDir . '/resources/views/backend/employees/form.blade.php');
         $this->assertStringContainsString('name="overtime_hourly_rate"', $empForm);
         $this->assertStringContainsString('OT Fixed Amount (Per Hour INR)', $empForm);
+        $this->assertStringContainsString('name="others_pf_er_ee"', $empForm);
+        $this->assertStringContainsString('Others ( PF ER + EE )', $empForm);
 
         $attIndex = file_get_contents($baseDir . '/resources/views/backend/attendance/index.blade.php');
         $this->assertStringContainsString('ot_hours', $attIndex);
@@ -240,6 +286,8 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         $payslipIndex = file_get_contents($baseDir . '/resources/views/backend/payslip/index.blade.php');
         $this->assertStringContainsString('id="otHoursInput"', $payslipIndex);
         $this->assertStringContainsString('id="overtimeAmountInput"', $payslipIndex);
+        $this->assertStringContainsString('id="othersPfErEeInput"', $payslipIndex);
+        $this->assertStringContainsString('id="payslipPreviewOthersPfErEeActual"', $payslipIndex);
         $this->assertStringContainsString('id="btnSaveOt"', $payslipIndex);
         $this->assertStringContainsString("route('admin.payslip.save-overtime')", $payslipIndex);
     }

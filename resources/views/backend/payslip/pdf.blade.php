@@ -322,6 +322,27 @@
                     <td class="col-act2">{{ \App\Services\PayslipService::formatAmount($deductions['fines']['actual']) }}</td>
                 </tr>
                 <tr>
+                    <td class="col-earn">{{ $earnings['lta']['label'] }}</td>
+                    <td class="col-full">{{ \App\Services\PayslipService::formatAmount($earnings['lta']['full']) }}</td>
+                    <td class="col-act1">{{ \App\Services\PayslipService::formatAmount($earnings['lta']['actual']) }}</td>
+                    <td class="col-ded">{{ $deductions['lwf']['label'] }}</td>
+                    <td class="col-act2">{{ \App\Services\PayslipService::formatAmount($deductions['lwf']['actual']) }}</td>
+                </tr>
+                <tr>
+                    <td class="col-earn">{{ $earnings['arrears']['label'] }}</td>
+                    <td class="col-full">{{ \App\Services\PayslipService::formatAmount($earnings['arrears']['full']) }}</td>
+                    <td class="col-act1">{{ \App\Services\PayslipService::formatAmount($earnings['arrears']['actual']) }}</td>
+                    <td class="col-ded">{{ $deductions['other']['label'] }}</td>
+                    <td class="col-act2">{{ \App\Services\PayslipService::formatAmount($deductions['other']['actual']) }}</td>
+                </tr>
+                <tr>
+                    <td class="col-earn">&nbsp;</td>
+                    <td class="col-full">&nbsp;</td>
+                    <td class="col-act1">&nbsp;</td>
+                    <td class="col-ded">{{ $deductions['others_pf_er_ee']['label'] ?? 'Others ( PF ER + EE )' }}</td>
+                    <td class="col-act2">{{ \App\Services\PayslipService::formatAmount($deductions['others_pf_er_ee']['actual'] ?? 0) }}</td>
+                </tr>
+                <tr>
                     <td class="col-earn bold-text">Total Earnings: INR.</td>
                     <td class="col-full bold-text">{{ \App\Services\PayslipService::formatAmount($total_earnings_full) }}</td>
                     <td class="col-act1 bold-text">{{ \App\Services\PayslipService::formatAmount($total_earnings_actual) }}</td>

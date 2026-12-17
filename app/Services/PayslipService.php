@@ -449,6 +449,17 @@ class PayslipService
             }
         }
 
+        $hasExplicitOthersPf = isset($overrides['others_pf_er_ee']) && is_numeric($overrides['others_pf_er_ee']);
+        if ($hasExplicitOthersPf) {
+            $resolvedOthersPfErEe = round(max(0.0, (float) $overrides['others_pf_er_ee']), 2);
+        } elseif ($monthlyOvertimeRecord !== null && isset($monthlyOvertimeRecord->others_pf_er_ee) && is_numeric($monthlyOvertimeRecord->others_pf_er_ee)) {
+            $resolvedOthersPfErEe = round(max(0.0, (float) $monthlyOvertimeRecord->others_pf_er_ee), 2);
+        } elseif ($employee && isset($employee->others_pf_er_ee) && is_numeric($employee->others_pf_er_ee)) {
+            $resolvedOthersPfErEe = round(max(0.0, (float) $employee->others_pf_er_ee), 2);
+        } else {
+            $resolvedOthersPfErEe = 0.0;
+        }
+
         // 7. Base Monthly Salary Resolution
         $monthlySalary = 0.0;
         if (isset($overrides['monthly_salary']) && is_numeric($overrides['monthly_salary'])) {
@@ -583,6 +594,7 @@ class PayslipService
             $fines = 0.0;
             $lwf = 0.0;
             $otherDeductions = 0.0;
+            $othersPfErEe = 0.0;
             $totalDeductionsActual = 0.0;
             $netPay = 0.0;
         } elseif ($isContractLike) {
@@ -694,8 +706,9 @@ class PayslipService
             $fines = (float) ($employee?->fines ?? 0);
             $lwf = (float) ($employee?->labour_welfare_fund ?? 0);
             $otherDeductions = (float) ($employee?->other_deductions ?? 0);
+            $othersPfErEe = $resolvedOthersPfErEe;
 
-            $totalDeductionsActual = $pfDeduction + $esiDeduction + $ptDeduction + $incomeTax + $salaryAdvance + $fines + $lwf + $otherDeductions;
+            $totalDeductionsActual = $pfDeduction + $esiDeduction + $ptDeduction + $incomeTax + $salaryAdvance + $fines + $lwf + $otherDeductions + $othersPfErEe;
             $netPay = max(0.0, round($totalEarningsActual - $totalDeductionsActual, 2));
         } else {
             // Full Time Employee (FTE)
@@ -774,8 +787,9 @@ class PayslipService
             $fines = (float) ($employee?->fines ?? 0);
             $lwf = (float) ($employee?->labour_welfare_fund ?? 0);
             $otherDeductions = (float) ($employee?->other_deductions ?? 0);
+            $othersPfErEe = $resolvedOthersPfErEe;
 
-            $totalDeductionsActual = $pfDeduction + $esiDeduction + $ptDeduction + $incomeTax + $salaryAdvance + $fines + $lwf + $otherDeductions;
+            $totalDeductionsActual = $pfDeduction + $esiDeduction + $ptDeduction + $incomeTax + $salaryAdvance + $fines + $lwf + $otherDeductions + $othersPfErEe;
             $netPay = max(0.0, round($totalEarningsActual - $totalDeductionsActual, 2));
         }
 
@@ -939,6 +953,7 @@ class PayslipService
             'overtime_amount' => $overtimeActual,
             'ot_saved' => ($monthlyOvertimeRecord !== null),
             'ot_source' => $monthlyOvertimeRecord?->source ?? ($attendanceOtHours > 0 ? 'attendance' : null),
+            'others_pf_er_ee' => $othersPfErEe,
             'lop' => $leaveDays,
             'present_days' => $presentDays,
             'absent_days' => $leaveDays,
@@ -968,6 +983,7 @@ class PayslipService
                 'fines' => ['label' => 'Fines', 'actual' => $fines],
                 'lwf' => ['label' => 'Labour Welfare Fund', 'actual' => $lwf],
                 'other' => ['label' => 'Other Deduction', 'actual' => $otherDeductions],
+                'others_pf_er_ee' => ['label' => 'Others ( PF ER + EE )', 'actual' => $othersPfErEe],
             ],
             'total_deductions_actual' => $totalDeductionsActual,
             'net_pay' => $netPay,
@@ -1056,6 +1072,7 @@ class PayslipService
             'overtime_amount' => 0.0,
             'ot_saved' => false,
             'ot_source' => null,
+            'others_pf_er_ee' => 0.0,
             'lop' => 0,
             'present_days' => 0,
             'absent_days' => 0,

@@ -267,14 +267,24 @@
                             </div>
                         @endif
 
+                        @if(!empty($can_manage_all))
+                            <div class="col-lg-2 col-md-3">
+                                <label class="form-label fw-semibold">Others ( PF ER + EE )</label>
+                                <input type="number" step="0.01" min="0" name="others_pf_er_ee" id="othersPfErEeInput" class="form-control"
+                                    value="{{ request()->filled('others_pf_er_ee') ? request('others_pf_er_ee') : number_format((float) ($others_pf_er_ee ?? ($deductions['others_pf_er_ee']['actual'] ?? 0)), 2, '.', '') }}"
+                                    placeholder="0.00">
+                                <small class="text-muted d-block mt-1">Deduction shown in right column</small>
+                            </div>
+                        @endif
+
                         <!-- Action Buttons -->
                         <div class="col-lg-auto col-md-auto d-flex flex-wrap gap-2 ms-auto">
                             <button type="submit" class="btn btn-primary" id="btnViewPayslip">
                                 <i class="ri-eye-line align-bottom me-1"></i> View Payslip
                             </button>
-                            @if(!empty($can_manage_all) && empty($is_hourly) && !empty($can_generate) && $target instanceof \App\Models\Employee)
-                                <button type="button" class="btn btn-outline-primary" id="btnSaveOt" title="Save OT Hours and Amount for this month">
-                                    <i class="ri-save-line align-bottom me-1"></i> Save OT
+                            @if(!empty($can_manage_all) && !empty($can_generate) && $target instanceof \App\Models\Employee)
+                                <button type="button" class="btn btn-outline-primary" id="btnSaveOt" title="Save OT and Others (PF ER + EE) for this month">
+                                    <i class="ri-save-line align-bottom me-1"></i> Save OT / Others
                                 </button>
                             @endif
 
@@ -521,6 +531,27 @@
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['fines']['label'] }}</td>
                                             <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['fines']['actual']) }}</td>
                                         </tr>
+                                        <tr>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $earnings['lta']['label'] }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['lta']['full']) }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['lta']['actual']) }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['lwf']['label'] }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['lwf']['actual']) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $earnings['arrears']['label'] }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['arrears']['full']) }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($earnings['arrears']['actual']) }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['other']['label'] }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ \App\Services\PayslipService::formatAmount($deductions['other']['actual']) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">&nbsp;</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">&nbsp;</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">&nbsp;</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;">{{ $deductions['others_pf_er_ee']['label'] ?? 'Others ( PF ER + EE )' }}</td>
+                                            <td style="border: 1px solid #000; padding: 5px 10px;" id="payslipPreviewOthersPfErEeActual">{{ \App\Services\PayslipService::formatAmount($deductions['others_pf_er_ee']['actual'] ?? 0) }}</td>
+                                        </tr>
                                         <tr style="font-weight: bold;">
                                             <td style="border: 1px solid #000; padding: 6px 10px;">Total Earnings: INR.</td>
                                             <td style="border: 1px solid #000; padding: 6px 10px;">{{ \App\Services\PayslipService::formatAmount($total_earnings_full) }}</td>
@@ -579,7 +610,7 @@
     </div>
 </div>
 
-@if(!empty($can_manage_all) && empty($is_hourly) && !empty($can_generate) && $target instanceof \App\Models\Employee)
+@if(!empty($can_manage_all) && !empty($can_generate) && $target instanceof \App\Models\Employee)
     <form method="POST" action="{{ route('admin.payslip.save-overtime') }}" id="saveOvertimeForm" class="d-none">
         @csrf
         <input type="hidden" name="employee_id" value="{{ $target->id }}">
@@ -591,6 +622,7 @@
         <input type="hidden" name="absent_days" id="saveOtAbsentDays" value="{{ $absent_days }}">
         <input type="hidden" name="ot_hours" id="saveOtHours" value="{{ $ot_hours }}">
         <input type="hidden" name="overtime_amount" id="saveOtAmount" value="{{ $overtime_amount ?? ($earnings['overtime']['actual'] ?? 0) }}">
+        <input type="hidden" name="others_pf_er_ee" id="saveOtOthersPfErEe" value="{{ $others_pf_er_ee ?? ($deductions['others_pf_er_ee']['actual'] ?? 0) }}">
     </form>
 @endif
 @endsection
@@ -613,6 +645,7 @@
         const daysPayablePreview = document.getElementById('daysPayablePreview');
         const otHoursInput = document.getElementById('otHoursInput');
         const overtimeAmountInput = document.getElementById('overtimeAmountInput');
+        const othersPfErEeInput = document.getElementById('othersPfErEeInput');
         const otFormulaPreview = document.getElementById('otFormulaPreview');
         const btnSaveOt = document.getElementById('btnSaveOt');
         const btnDownloadPdf = document.getElementById('btnDownloadPdf');
@@ -625,7 +658,7 @@
 
         const baseRegularEarnings = {{ (float) (($total_earnings_actual ?? 0) - ($earnings['overtime']['actual'] ?? 0)) }};
         const isTdsSlip = {{ strtoupper(trim((string) ($employee?->salary_slip ?? ($candidate?->salary_slip ?? '')))) === 'TDS' ? 'true' : 'false' }};
-        const baseNonTdsDeductions = {{ (float) (($total_deductions_actual ?? 0) - (strtoupper(trim((string) ($employee?->salary_slip ?? ($candidate?->salary_slip ?? '')))) === 'TDS' ? ($deductions['income_tax']['actual'] ?? 0) : 0)) }};
+        const baseNonTdsDeductions = {{ (float) (($total_deductions_actual ?? 0) - ($deductions['others_pf_er_ee']['actual'] ?? 0) - (strtoupper(trim((string) ($employee?->salary_slip ?? ($candidate?->salary_slip ?? '')))) === 'TDS' ? ($deductions['income_tax']['actual'] ?? 0) : 0)) }};
         const isHourlyEmployee = {{ !empty($is_hourly) ? 'true' : 'false' }};
 
         function formatPayslipAmount(val) {
@@ -643,56 +676,63 @@
         }
 
         function updateLiveOtPreview(recalcFromHours = false) {
-            if (!otHoursInput || !overtimeAmountInput) return;
-            const otRate = parseFloat(otHoursInput.getAttribute('data-ot-rate') || '0') || 0;
-            const hrs = Math.max(0, parseFloat(otHoursInput.value || '0') || 0);
+            let hrs = 0;
+            let otAmt = 0;
+            if (otHoursInput && overtimeAmountInput) {
+                const otRate = parseFloat(otHoursInput.getAttribute('data-ot-rate') || '0') || 0;
+                hrs = Math.max(0, parseFloat(otHoursInput.value || '0') || 0);
 
-            if (recalcFromHours) {
-                if (otRate > 0) {
-                    overtimeAmountInput.value = (hrs * otRate).toFixed(2);
-                } else if (hrs <= 0) {
-                    overtimeAmountInput.value = '0.00';
+                if (recalcFromHours) {
+                    if (otRate > 0) {
+                        overtimeAmountInput.value = (hrs * otRate).toFixed(2);
+                    } else if (hrs <= 0) {
+                        overtimeAmountInput.value = '0.00';
+                    }
+                }
+
+                otAmt = Math.max(0, parseFloat(overtimeAmountInput.value || '0') || 0);
+
+                if (otFormulaPreview) {
+                    if (hrs > 0 && otRate > 0) {
+                        otFormulaPreview.innerHTML = '<span class="text-success fw-semibold">' + formatHoursDisplay(hrs) + ' hrs × ₹' + otRate.toFixed(2) + ' = ₹' + otAmt.toFixed(2) + '</span>';
+                    } else if (otRate > 0) {
+                        otFormulaPreview.textContent = 'Auto-calculates at ₹' + otRate.toFixed(2) + '/hr';
+                    } else if (otAmt > 0) {
+                        otFormulaPreview.innerHTML = '<span class="text-primary fw-semibold">Manual OT: ₹' + otAmt.toFixed(2) + '</span>';
+                    } else {
+                        otFormulaPreview.textContent = 'Set OT Fixed Amount in Employee or enter manually';
+                    }
                 }
             }
 
-            const otAmt = Math.max(0, parseFloat(overtimeAmountInput.value || '0') || 0);
+            const othersPfAmt = othersPfErEeInput ? Math.max(0, parseFloat(othersPfErEeInput.value || '0') || 0) : 0;
 
-            if (otFormulaPreview) {
-                if (hrs > 0 && otRate > 0) {
-                    otFormulaPreview.innerHTML = '<span class="text-success fw-semibold">' + formatHoursDisplay(hrs) + ' hrs × ₹' + otRate.toFixed(2) + ' = ₹' + otAmt.toFixed(2) + '</span>';
-                } else if (otRate > 0) {
-                    otFormulaPreview.textContent = 'Auto-calculates at ₹' + otRate.toFixed(2) + '/hr';
-                } else if (otAmt > 0) {
-                    otFormulaPreview.innerHTML = '<span class="text-primary fw-semibold">Manual OT: ₹' + otAmt.toFixed(2) + '</span>';
-                } else {
-                    otFormulaPreview.textContent = 'Set OT Fixed Amount in Employee or enter manually';
-                }
-            }
+            const newTotalEarnings = isHourlyEmployee ? baseRegularEarnings : (baseRegularEarnings + otAmt);
+            const newTds = isTdsSlip ? Math.round(newTotalEarnings * 0.10 * 100) / 100 : 0;
+            const newTotalDed = baseNonTdsDeductions + othersPfAmt + (isTdsSlip ? newTds : 0);
+            const newNetPay = Math.max(0, Math.round((newTotalEarnings - newTotalDed) * 100) / 100);
+
+            const elOtHours = document.getElementById('payslipPreviewOtHours');
+            const elOtAct = document.getElementById('payslipPreviewOvertimeActual');
+            const elEarnTot = document.getElementById('payslipPreviewTotalEarningsActual');
+            const elTaxAct = document.getElementById('payslipPreviewIncomeTaxActual');
+            const elOthersPfAct = document.getElementById('payslipPreviewOthersPfErEeActual');
+            const elDedTot = document.getElementById('payslipPreviewTotalDeductionsActual');
+            const elNetPay = document.getElementById('payslipPreviewNetPay');
+            const elHeaderBadge = document.getElementById('payslipHeaderNetPayBadge');
+            const elSummaryNet = document.getElementById('summaryNetPayValue');
 
             if (!isHourlyEmployee) {
-                const newTotalEarnings = baseRegularEarnings + otAmt;
-                const newTds = isTdsSlip ? Math.round(newTotalEarnings * 0.10 * 100) / 100 : 0;
-                const newTotalDed = isTdsSlip ? (baseNonTdsDeductions + newTds) : baseNonTdsDeductions;
-                const newNetPay = Math.max(0, Math.round((newTotalEarnings - newTotalDed) * 100) / 100);
-
-                const elOtHours = document.getElementById('payslipPreviewOtHours');
-                const elOtAct = document.getElementById('payslipPreviewOvertimeActual');
-                const elEarnTot = document.getElementById('payslipPreviewTotalEarningsActual');
-                const elTaxAct = document.getElementById('payslipPreviewIncomeTaxActual');
-                const elDedTot = document.getElementById('payslipPreviewTotalDeductionsActual');
-                const elNetPay = document.getElementById('payslipPreviewNetPay');
-                const elHeaderBadge = document.getElementById('payslipHeaderNetPayBadge');
-                const elSummaryNet = document.getElementById('summaryNetPayValue');
-
                 if (elOtHours) elOtHours.textContent = formatHoursDisplay(hrs);
                 if (elOtAct) elOtAct.textContent = formatPayslipAmount(otAmt);
                 if (elEarnTot) elEarnTot.textContent = formatPayslipAmount(newTotalEarnings);
-                if (isTdsSlip && elTaxAct) elTaxAct.textContent = formatPayslipAmount(newTds);
-                if (elDedTot) elDedTot.textContent = formatPayslipAmount(newTotalDed);
-                if (elNetPay) elNetPay.textContent = formatPayslipAmount(newNetPay);
-                if (elHeaderBadge) elHeaderBadge.textContent = 'Net Pay: INR ' + Math.round(newNetPay).toLocaleString('en-IN');
-                if (elSummaryNet) elSummaryNet.textContent = '₹' + newNetPay.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
             }
+            if (isTdsSlip && elTaxAct) elTaxAct.textContent = formatPayslipAmount(newTds);
+            if (elOthersPfAct) elOthersPfAct.textContent = formatPayslipAmount(othersPfAmt);
+            if (elDedTot) elDedTot.textContent = formatPayslipAmount(newTotalDed);
+            if (elNetPay) elNetPay.textContent = formatPayslipAmount(newNetPay);
+            if (elHeaderBadge) elHeaderBadge.textContent = 'Net Pay: INR ' + Math.round(newNetPay).toLocaleString('en-IN');
+            if (elSummaryNet) elSummaryNet.textContent = '₹' + newNetPay.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
             updateDownloadLinks();
         }
@@ -750,6 +790,9 @@
                     if (overtimeAmountInput && overtimeAmountInput.value !== '') {
                         url.searchParams.set('overtime_amount', overtimeAmountInput.value);
                     }
+                    if (othersPfErEeInput && othersPfErEeInput.value !== '') {
+                        url.searchParams.set('others_pf_er_ee', othersPfErEeInput.value);
+                    }
                     btn.href = url.pathname + url.search;
                 } catch (e) {}
             });
@@ -806,6 +849,7 @@
                 if (absentDaysInput) absentDaysInput.disabled = true;
                 if (otHoursInput) otHoursInput.disabled = true;
                 if (overtimeAmountInput) overtimeAmountInput.disabled = true;
+                if (othersPfErEeInput) othersPfErEeInput.disabled = true;
 
                 // For Contract or C2H: switch to date-to-date range mode if contract dates are available
                 if (mode === 'Contract' || mode === 'C2H') {
@@ -852,6 +896,12 @@
             });
         }
 
+        if (othersPfErEeInput) {
+            othersPfErEeInput.addEventListener('input', function () {
+                updateLiveOtPreview(false);
+            });
+        }
+
         if (btnSaveOt) {
             btnSaveOt.addEventListener('click', function () {
                 const saveForm = document.getElementById('saveOvertimeForm');
@@ -864,6 +914,7 @@
                 const sAbsent = document.getElementById('saveOtAbsentDays');
                 const sHours = document.getElementById('saveOtHours');
                 const sAmt = document.getElementById('saveOtAmount');
+                const sOthersPf = document.getElementById('saveOtOthersPfErEe');
 
                 if (sMonth && monthInput) sMonth.value = monthInput.value;
                 if (sYear && yearInput) sYear.value = yearInput.value;
@@ -880,6 +931,7 @@
                 if (sAbsent && absentDaysInput) sAbsent.value = absentDaysInput.value;
                 if (sHours && otHoursInput) sHours.value = otHoursInput.value || '0';
                 if (sAmt && overtimeAmountInput) sAmt.value = overtimeAmountInput.value || '0';
+                if (sOthersPf && othersPfErEeInput) sOthersPf.value = othersPfErEeInput.value || '0';
 
                 saveForm.submit();
             });

@@ -16,6 +16,7 @@ class EmployeeMonthlyOvertime extends Model
         'ot_hours',
         'ot_hourly_rate',
         'ot_amount',
+        'others_pf_er_ee',
         'source',
         'updated_by',
     ];
@@ -28,6 +29,7 @@ class EmployeeMonthlyOvertime extends Model
             'ot_hours' => 'decimal:2',
             'ot_hourly_rate' => 'decimal:2',
             'ot_amount' => 'decimal:2',
+            'others_pf_er_ee' => 'decimal:2',
         ];
     }
 
@@ -141,7 +143,8 @@ class EmployeeMonthlyOvertime extends Model
         ?float $otHourlyRate = null,
         ?float $otAmount = null,
         string $source = 'payslip',
-        ?int $updatedBy = null
+        ?int $updatedBy = null,
+        ?float $othersPfErEe = null
     ): self {
         $otHours = round(max(0.0, $otHours), 2);
         $rate = $otHourlyRate !== null
@@ -152,19 +155,29 @@ class EmployeeMonthlyOvertime extends Model
             ? round(max(0.0, $otAmount), 2)
             : round($otHours * $rate, 2);
 
+        $attributes = [
+            'ot_hours' => $otHours,
+            'ot_hourly_rate' => $rate > 0 ? $rate : null,
+            'ot_amount' => $amount,
+            'source' => $source,
+            'updated_by' => $updatedBy,
+        ];
+
+        try {
+            if ($othersPfErEe !== null && \Illuminate\Support\Facades\Schema::hasColumn('employee_monthly_overtimes', 'others_pf_er_ee')) {
+                $attributes['others_pf_er_ee'] = round(max(0.0, $othersPfErEe), 2);
+            }
+        } catch (\Throwable) {
+            // Ignore if column doesn't exist yet
+        }
+
         return self::updateOrCreate(
             [
                 'employee_id' => $employee->id,
                 'year' => $year,
                 'month' => $month,
             ],
-            [
-                'ot_hours' => $otHours,
-                'ot_hourly_rate' => $rate > 0 ? $rate : null,
-                'ot_amount' => $amount,
-                'source' => $source,
-                'updated_by' => $updatedBy,
-            ]
+            $attributes
         );
     }
 }

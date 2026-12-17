@@ -271,6 +271,7 @@ class EmployeeController extends Controller
             'basic_salary' => 'prohibited',
             'hra' => 'prohibited',
             'overtime_hourly_rate' => 'prohibited',
+            'others_pf_er_ee' => 'prohibited',
             'previous_company_offer_letters' => 'prohibited',
             'relieving_letters' => 'prohibited',
             'pay_slips' => 'prohibited',
@@ -296,7 +297,7 @@ class EmployeeController extends Controller
             $data['overtime_amount'], $data['overtime_hourly_rate'], $data['lta'], $data['arrears'],
             $data['pf_deduction'], $data['esi_deduction'], $data['pt_deduction'],
             $data['income_tax'], $data['salary_advance'], $data['fines'],
-            $data['labour_welfare_fund'], $data['other_deductions'], $data['salary_remarks'],
+            $data['labour_welfare_fund'], $data['other_deductions'], $data['others_pf_er_ee'], $data['salary_remarks'],
             $data['previous_company_offer_letters'], $data['relieving_letters'],
             $data['pay_slips'], $data['bank_statements'], $data['passbook_cheques'],
             $data['educational_certificates'], $data['pan_card_file'], $data['aadhaar_file'],
@@ -592,6 +593,7 @@ class EmployeeController extends Controller
             'fines' => 'nullable|numeric|min:0',
             'labour_welfare_fund' => 'nullable|numeric|min:0',
             'other_deductions' => 'nullable|numeric|min:0',
+            'others_pf_er_ee' => 'nullable|numeric|min:0',
             'salary_remarks' => 'nullable|string|max:255',
         ]);
 
@@ -604,8 +606,11 @@ class EmployeeController extends Controller
             if (! \Illuminate\Support\Facades\Schema::hasColumn('employees', 'overtime_hourly_rate')) {
                 unset($data['overtime_hourly_rate']);
             }
+            if (! \Illuminate\Support\Facades\Schema::hasColumn('employees', 'others_pf_er_ee')) {
+                unset($data['others_pf_er_ee']);
+            }
         } catch (\Throwable $e) {
-            unset($data['overtime_hourly_rate']);
+            unset($data['overtime_hourly_rate'], $data['others_pf_er_ee']);
         }
 
         return $data;

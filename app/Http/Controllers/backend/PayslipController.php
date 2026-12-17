@@ -212,6 +212,7 @@ class PayslipController extends Controller
             'year' => ['required', 'integer', 'between:2000,2100'],
             'ot_hours' => ['required', 'numeric', 'min:0', 'max:500'],
             'overtime_amount' => ['nullable', 'numeric', 'min:0'],
+            'others_pf_er_ee' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         if (! \Illuminate\Support\Facades\Schema::hasTable('employee_monthly_overtimes')) {
@@ -227,6 +228,9 @@ class PayslipController extends Controller
         $otAmount = (isset($data['overtime_amount']) && is_numeric($data['overtime_amount']))
             ? round((float) $data['overtime_amount'], 2)
             : round($otHours * $rate, 2);
+        $othersPfErEe = (isset($data['others_pf_er_ee']) && is_numeric($data['others_pf_er_ee']))
+            ? round((float) $data['others_pf_er_ee'], 2)
+            : null;
 
         $record = \App\Models\EmployeeMonthlyOvertime::saveMonthlyOvertime(
             $employee,
@@ -236,14 +240,16 @@ class PayslipController extends Controller
             $rate > 0 ? $rate : null,
             $otAmount,
             'payslip',
-            $currentUser->id
+            $currentUser->id,
+            $othersPfErEe
         );
 
         $msg = sprintf(
-            'Overtime saved for %s: %s hrs = INR %s.',
+            'Payslip adjustments saved for %s: OT %s hrs = INR %s%s.',
             $employee->employee_name,
             rtrim(rtrim(number_format($otHours, 2, '.', ''), '0'), '.'),
-            number_format((float) $record->ot_amount, 2)
+            number_format((float) $record->ot_amount, 2),
+            $othersPfErEe !== null ? ', Others (PF ER + EE) = INR ' . number_format($othersPfErEe, 2) : ''
         );
 
         if ($request->expectsJson()) {

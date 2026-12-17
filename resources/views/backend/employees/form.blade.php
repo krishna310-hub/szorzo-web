@@ -899,7 +899,14 @@
         <small class="text-muted">Auto-multiplied by OT Hours entered in Attendance / Payslip.</small>
         @error('overtime_hourly_rate')<span class="text-danger small">{{ $message }}</span>@enderror
     </div>
-    <div class="col-md-8 mt-3">
+    <div class="col-md-4 mt-3">
+        <label for="others_pf_er_ee" class="form-label">Others ( PF ER + EE ) (INR)</label>
+        <input type="number" step="0.01" min="0" class="form-control" id="others_pf_er_ee" name="others_pf_er_ee" placeholder="Default: 0"
+            value="{{ old('others_pf_er_ee', $employee->others_pf_er_ee ?? '') }}">
+        <small class="text-muted">Default deduction shown in Payslip right column.</small>
+        @error('others_pf_er_ee')<span class="text-danger small">{{ $message }}</span>@enderror
+    </div>
+    <div class="col-md-4 mt-3">
         <label for="salary_remarks" class="form-label">Payslip Remarks</label>
         <input type="text" class="form-control" id="salary_remarks" name="salary_remarks" placeholder="Default: NA"
             value="{{ old('salary_remarks', $employee->salary_remarks ?? '') }}">
