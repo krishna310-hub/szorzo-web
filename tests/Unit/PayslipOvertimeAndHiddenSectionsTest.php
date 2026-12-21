@@ -379,6 +379,14 @@ class PayslipOvertimeAndHiddenSectionsTest extends TestCase
         foreach ($views as $relPath) {
             $compiled = Blade::compileString(file_get_contents($baseDir . '/' . $relPath));
             $this->assertNotEmpty($compiled, "Failed compiling {$relPath}");
+
+            $tmp = tempnam(sys_get_temp_dir(), 'blade_lint_');
+            file_put_contents($tmp, $compiled);
+            $out = [];
+            $exitCode = 0;
+            exec('php -l ' . escapeshellarg($tmp) . ' 2>&1', $out, $exitCode);
+            @unlink($tmp);
+            $this->assertSame(0, $exitCode, "PHP syntax error in compiled view {$relPath}: " . implode("\n", $out));
         }
     }
 }

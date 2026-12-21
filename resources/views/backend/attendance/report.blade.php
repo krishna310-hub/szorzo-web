@@ -204,7 +204,9 @@
                                             <small class="badge bg-success-subtle text-success">{{ $emp['formatted_work_human'] }} / {{ $emp['formatted_required_human'] }}</small>
                                         </td>
                                         <td>
-                                            @php($empOt = (float) ($emp['total_ot_hours'] ?? 0))
+                                            @php
+                                                $empOt = (float) ($emp['total_ot_hours'] ?? 0);
+                                            @endphp
                                             <span class="badge {{ $empOt > 0 ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-light text-muted border' }} font-monospace">
                                                 {{ $empOt > 0 ? rtrim(rtrim(number_format($empOt, 2, '.', ''), '0'), '.') . 'h' : '0h' }}
                                             </span>
