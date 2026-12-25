@@ -47,11 +47,13 @@ Route::group(['controller' => HomeController::class], function () {
     Route::get('/careers','careers')->name('careers');
     Route::get('/careers/list','careersList')->name('careers.list');
     Route::get('/szorzo-ai','szorzoAi')->name('szorzo.ai');
+    Route::get('/products','products')->name('products');
     Route::get('/tech-services','techServices')->name('tech.services');
 
     //Enterprise Transformation
     //Enterprice
     Route::get('/enterprice/formation','enterpriceFormation')->name('enterprice.formation');
+    Route::get('/enterprise-digitalization','enterpriseDigitalization')->name('enterprise.digitalization');
     Route::get('/marketing/service','marketingService')->name('marketing.service');
     Route::get('/organization-and-capacity-assessment','organizationCapacityAssessment')->name('org.capacity.ass');
     Route::get('/operations/infrastructure-offerings','operationsInfrastructureOfferings')->name('opt.infra.off');
@@ -83,6 +85,40 @@ Route::group(['controller' => HomeController::class], function () {
     Route::get('/telecom-services','telecomServices')->name('telecom.services');
     // Feedback Form
     Route::get('/feedback-form','feedbackForm')->name('feedback.form');
+
+    // Clean 301 Redirects for szor-new-ui HTML filenames & alternate slugs (preserve SEO canonicals)
+    Route::redirect('/index.html', '/', 301);
+    Route::redirect('/about-us.html', '/about-us', 301);
+    Route::redirect('/contact-us', '/contact', 301);
+    Route::redirect('/contact-us.html', '/contact', 301);
+    Route::redirect('/szorzo-ai.html', '/szorzo-ai', 301);
+    Route::redirect('/products.html', '/products', 301);
+    Route::redirect('/telecom-services.html', '/telecom-services', 301);
+    Route::redirect('/gcc-services', '/enterprice/formation', 301);
+    Route::redirect('/gcc-services.html', '/enterprice/formation', 301);
+    Route::redirect('/enterprise-digitalization.html', '/enterprise-digitalization', 301);
+    Route::redirect('/maas', '/marketing/service', 301);
+    Route::redirect('/maas.html', '/marketing/service', 301);
+    Route::redirect('/organization-capacity-assessment', '/organization-and-capacity-assessment', 301);
+    Route::redirect('/organization-capacity-assessment.html', '/organization-and-capacity-assessment', 301);
+    Route::redirect('/enterprise-learning-solutions', '/enterprise-learning-solution', 301);
+    Route::redirect('/enterprise-learning-solutions.html', '/enterprise-learning-solution', 301);
+    Route::redirect('/operation-infrastructure-offerings', '/operations/infrastructure-offerings', 301);
+    Route::redirect('/operation-infrastructure-offerings.html', '/operations/infrastructure-offerings', 301);
+    Route::redirect('/merger-and-acquisition-services', '/strategic/advisory', 301);
+    Route::redirect('/merger-and-acquisition-services.html', '/strategic/advisory', 301);
+    Route::redirect('/data-center-design-built-maintain', '/it/data-center-design', 301);
+    Route::redirect('/data-center-design-built-maintain.html', '/it/data-center-design', 301);
+    Route::redirect('/it-infrastructure-services', '/it/it-infrastructure', 301);
+    Route::redirect('/it-infrastructure-services.html', '/it/it-infrastructure', 301);
+    Route::redirect('/data-center-managed-services', '/it/data-center-managed-service', 301);
+    Route::redirect('/data-center-managed-services.html', '/it/data-center-managed-service', 301);
+    Route::redirect('/cyber-security-services', '/it/cyber-security', 301);
+    Route::redirect('/cyber-security-services.html', '/it/cyber-security', 301);
+    Route::redirect('/certification-and-compliance', '/it/certificate-compliance', 301);
+    Route::redirect('/certification-and-compliance.html', '/it/certificate-compliance', 301);
+    Route::redirect('/hardware-software-integration', '/it/hardware-software', 301);
+    Route::redirect('/hardware-software-integration.html', '/it/hardware-software', 301);
 });
 
 Route::group(['controller' => LoginController::class], function () {

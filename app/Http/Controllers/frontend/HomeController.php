@@ -35,11 +35,13 @@ class HomeController extends Controller
             ],
             'Solutions' => [
                 ['label' => 'SZORZO AI', 'url' => route('szorzo.ai')],
+                ['label' => 'Products', 'url' => route('products')],
                 ['label' => 'Technology Services', 'url' => route('tech.services')],
                 ['label' => 'Telecom Services', 'url' => route('telecom.services')],
             ],
             'Enterprise Services' => [
                 ['label' => 'Enterprise Formation and GCC Services', 'url' => route('enterprice.formation')],
+                ['label' => 'Enterprise Digitalization', 'url' => route('enterprise.digitalization')],
                 ['label' => 'Enterprise Learning Solutions', 'url' => route('enterprise.learning.solution')],
                 ['label' => 'Marketing as a Service', 'url' => route('marketing.service')],
                 ['label' => 'Organization Capacity Assessment', 'url' => route('org.capacity.ass')],
@@ -69,6 +71,9 @@ class HomeController extends Controller
     public function szorzoAi(){
         return view('frontend.szorzo-ai');
     }
+    public function products(){
+        return view('frontend.products');
+    }
     public function techServices(){
         return view('frontend.tech-services');
     }
@@ -81,6 +86,9 @@ class HomeController extends Controller
     }
     public function enterpriceFormation(){
         return view('frontend.services.enterprice');
+    }
+    public function enterpriseDigitalization(){
+        return view('frontend.services.enterprise-digitalization');
     }
     public function enterpriseLearningSolution(){
         return view('frontend.services.enterprise-learning-solution');
@@ -134,28 +142,28 @@ class HomeController extends Controller
     }
 
     public function szorzoAiForm(){
-        return view('frontend.contact-forms.szorzo-ai-form');
+        return redirect()->route('contact', ['service' => 'Szorzo AI Transformation'], 301);
     }
     public function enterpriseTransformationForm(){
-        return view('frontend.contact-forms.enterprise-transformation-form');
+        return redirect()->route('contact', ['service' => 'GCC Services & Enterprise Formation'], 301);
     }
     public function enterpriseDigitalizationForm(){
-        return view('frontend.contact-forms.enterprise-digitalization-form');
+        return redirect()->route('contact', ['service' => 'Enterprise Digitalization'], 301);
     }
     public function enterpriseLearningSolutionForm(){
-        return view('frontend.contact-forms.enterprise-learning-solution-form');
+        return redirect()->route('contact', ['service' => 'Enterprise Learning Solutions'], 301);
     }
     public function organizationCapacityForm(){
-        return view('frontend.contact-forms.organization-capacity-form');
+        return redirect()->route('contact', ['service' => 'Organization Capacity Assessment'], 301);
     }
     public function operationHrOfferingForm(){
-        return view('frontend.contact-forms.operation-hr-offering-form');
+        return redirect()->route('contact', ['service' => 'Operation & Infrastructure Offerings'], 301);
     }
     public function itServicesForm(){
-        return view('frontend.contact-forms.it-services-form');
+        return redirect()->route('contact', ['service' => 'IT Infrastructure Services'], 301);
     }
     public function mergerServicesForm(){
-        return view('frontend.contact-forms.merger-service-form');
+        return redirect()->route('contact', ['service' => 'Merger And Acquisition Services'], 301);
     }
 
     public function contactStore(Request $request)

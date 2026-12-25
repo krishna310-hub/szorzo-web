@@ -1,183 +1,113 @@
 @extends('frontend.includes.master')
 @section('title', 'Hardware & Software Integration | SZORZO')
 @section('meta_description', 'Connect enterprise hardware and software with SZORZO integration services.')
+
 @section('content')
-    <!-- Page Header Start -->
-    <div class="page-header-data-hardware-software-bg">
+    <section class="hero-inner">
+        <div class="hero-inner__glow"></div>
+        <div class="container hero-inner__body">
+            <h1 class="hero-inner__title">Hardware + Software <span style="color:var(--primary-brand);">Integration</span></h1>
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="{{ route('index') }}">Home</a>
+                <span>&rsaquo;</span>
+                <a href="{{ route('it.infrastructure') }}">IT Services</a>
+                <span>&rsaquo;</span>
+                <span class="breadcrumb__current">Hardware + Software Integration</span>
+            </nav>
+        </div>
+    </section>
+
+    <!-- Section 1: Seamless Technology Ecosystems -->
+    <section class="section">
         <div class="container">
-            <div class="col-lg-12" style="">
-                <div class="white-card">
-                    <div class="section-title">
-                        <h1 class="wow fadeInUp" data-wow-delay="0.2s" data-cursor="-opaque">
-                            <span>Hardware </span> + Software Integration
-                        </h1>
-                        <div style="color: white;" class="section-title-content wow fadeInUp" data-wow-delay="0.2s">
-                            <p style="font-weight: bold; font-size: x-large; text-align: justify;">Seamless Technology
-                                Ecosystems <br>
-                                We integrate best-in-class hardware and software platforms to create unified,
-                                high-performing enterprise environments. Szorzo ensures compatibility, scalability, and
-                                optimal performance across your technology landscape.
-                            </p>
-                        </div>
-                    </div>
+            <div style="margin-bottom:44px;">
+                <span class="section-badge">Hardware + Software Integration</span>
+                <h2 class="section-title" style="margin-top:16px;">
+                    Seamless <span class="accent">Technology Ecosystems</span>
+                </h2>
+                <p class="section-desc" style="margin-top:18px;max-width:100%;">
+                    We integrate best-in-class hardware and software platforms to create unified, high-performing enterprise environments. Szorzo ensures compatibility, scalability, and optimal performance across your technology landscape.
+                </p>
+            </div>
+
+            <div class="feature-grid-2">
+                <div class="info-card">
+                    <div class="info-card__num">01</div>
+                    <h3>Integration Capabilities</h3>
+                    <ul class="bullet-list">
+                        <li>Enterprise Server &amp; Storage Integration</li>
+                        <li>Network Hardware Deployment</li>
+                        <li>Security Appliance Integration</li>
+                        <li>ERP, CRM &amp; Business Applications Deployment</li>
+                        <li>Cloud &amp; On-Prem Hybrid Integration</li>
+                        <li>Automation &amp; Orchestration Solutions</li>
+                    </ul>
+                </div>
+
+                <div class="info-card">
+                    <div class="info-card__num">02</div>
+                    <h3>Why Choose Szorzo?</h3>
+                    <ul class="bullet-list">
+                        <li>Vendor-neutral approach</li>
+                        <li>End-to-end implementation</li>
+                        <li>Reduced deployment time</li>
+                        <li>Long-term scalability</li>
+                    </ul>
                 </div>
             </div>
         </div>
-    </div>
-    <br>
-    <!-- Page Header End -->
+    </section>
 
-    <div class="how-it-work bg-section mt-3 mb-5">
+    <!-- Section 2: Unified Technology. Seamless Performance. -->
+    <section class="section section--soft">
         <div class="container">
-            <div class="row section-row align-items-center">
-                <div class="col-lg-12">
-                    <!-- Section Title Start -->
-                    <div class="section-title section-title-center">
-                        <h2 class="wow fadeInUp" data-wow-delay="0.2s" data-cursor="-opaque">Hardware<span
-                                style="font-weight: bold;"> + Software Integration</span></h2>
-                    </div>
-                    <!-- Section Title End -->
-                </div>
-            </div>
-            <div class="service-single-content">
-                <div class="service-entry">
-                    <h2 class="text-anime-style-2">Seamless<span> Technology Ecosystems</span></h2>
-                    <p class="wow fadeInUp">We integrate best-in-class hardware and software platforms to create unified,
-                        high-performing enterprise environments. Szorzo ensures compatibility, scalability, and optimal
-                        performance across your technology landscape.</p>
-                </div>
+            <div style="margin-bottom:44px;">
+                <span class="section-badge section-badge--white">Vendor-Neutral Integration</span>
+                <h2 class="section-title" style="margin-top:16px;">
+                    Unified Technology. <span class="accent">Seamless Performance.</span>
+                </h2>
+                <p class="section-desc" style="margin-top:18px;max-width:100%;">
+                    Szorzo integrates enterprise-grade hardware and software ecosystems to create high-performance, secure, and scalable environments. Our vendor-neutral approach ensures interoperability, longevity, and optimized return on investment.
+                </p>
             </div>
 
-            <div class="row">
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-7.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Integration Capabilities</h3>
-                            <p>Enterprise Server & Storage Integration</p>
-                            <p>Network Hardware Deployment</p>
-                            <p>Security Appliance Integration</p>
-                            <p>ERP, CRM & Business Applications Deployment</p>
-                            <p>Cloud & On-Prem Hybrid Integration</p>
-                            <p>Automation & Orchestration Solutions</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
+            <div class="feature-grid-2">
+                <div class="info-card">
+                    <h3>Integration Expertise</h3>
+                    <ul class="bullet-list">
+                        <li>Enterprise Server &amp; Storage Solutions</li>
+                        <li>Network Infrastructure Deployment</li>
+                        <li>Security Appliance Integration</li>
+                        <li>Enterprise Application Deployment (ERP, CRM, Business Platforms)</li>
+                        <li>Hybrid Cloud &amp; On-Premise Integration</li>
+                        <li>Automation &amp; Orchestration Frameworks</li>
+                    </ul>
                 </div>
 
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-4.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Why Choose Szorzo? </h3>
-                            <p>Vendor-neutral approach</p>
-                            <p>End-to-end implementation</p>
-                            <p>Reduced deployment time</p>
-                            <p>Long-term scalability</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
+                <div class="info-card">
+                    <h3>Business Outcomes</h3>
+                    <ul class="bullet-list">
+                        <li>Accelerated deployment cycles</li>
+                        <li>Reduced integration risk</li>
+                        <li>Optimized system performance</li>
+                        <li>Future-proof enterprise architecture</li>
+                    </ul>
                 </div>
+            </div>
 
-                <div class="service-single-content mt-5">
-                    <div class="service-entry">
-                        <h2 class="text-anime-style-2">Unified Technology. <span>Seamless Performance.</span>
-                        </h2>
-                        <p class="wow fadeInUp">Szorzo integrates enterprise-grade hardware and software ecosystems to
-                            create high-performance, secure, and scalable environments. Our vendor-neutral approach ensures
-                            interoperability, longevity, and optimized return on investment.</p>
-                    </div>
+            <div class="cta-banner" style="margin-top:64px;">
+                <div>
+                    <h2>Unify Your Enterprise Hardware &amp; Software Stack</h2>
+                    <p>Work with SZORZO to deploy interoperable, high-performing enterprise systems.</p>
                 </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-5.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Integration Expertise</h3>
-                            <p>Enterprise Server & Storage Solutions</p>
-                            <p>Network Infrastructure Deployment</p>
-                            <p>Security Appliance Integration</p>
-                            <p>Enterprise Application Deployment (ERP, CRM, Business Platforms)</p>
-                            <p>Hybrid Cloud & On-Premise Integration</p>
-                            <p>Automation & Orchestration Frameworks</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-7.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Business Outcomes</h3>
-                            <p>Accelerated deployment cycles</p>
-                            <p>Reduced integration risk</p>
-                            <p>Optimized system performance</p>
-                            <p>Future-proof enterprise architecture</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="service-single-content mt-5">
-                    <div class="service-entry">
-                        <div class="service-benefits-box">
-                            <h2 class="text-anime-style-2">Unified <span> Technology Ecosystems</span></h2>
-                            <p class="wow fadeInUp">Szorzo integrates enterprise-grade hardware and software platforms into
-                                seamless, high-performing environments. Our vendor-neutral methodology ensures
-                                interoperability, scalability, and optimized ROI.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-1.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Integration Expertise</h3>
-                            <p>Enterprise server & storage deployment</p>
-                            <p>Network infrastructure implementation</p>
-                            <p>Security appliance integration</p>
-                            <p>ERP, CRM & enterprise application deployment</p>
-                            <p>Hybrid cloud and on-premise integration</p>
-                            <p>Automation and orchestration solutions</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-2.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Business Outcomes</h3>
-                            <p>Faster deployment cycles</p>
-                            <p>Reduced integration risk</p>
-                            <p>Optimized system performance</p>
-                            <p>Long-term scalability and flexibility</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
+                <a href="{{ route('contact', ['service' => 'Hardware + Software Integration']) }}" class="btn-pill">
+                    <span class="btn-pill__text-wrap">
+                        <span class="btn-pill__text btn-pill__text--default">Get in Touch</span>
+                        <span class="btn-pill__text btn-pill__text--hover">Get in Touch</span>
+                    </span>
+                    <span class="btn-pill__arrow"><img src="{{ asset('frontend/images/new-ui/bc6a03eea5290efa.svg') }}" alt="" /></span>
+                </a>
             </div>
         </div>
-    </div>
+    </section>
 @endsection

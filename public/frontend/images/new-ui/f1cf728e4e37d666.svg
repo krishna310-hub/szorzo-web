@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="617.3" height="605.769" viewBox="0 0 617.3 605.769" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="stroke0_0_196" fill="white">
+<path d="M617.3 302.884C617.3 470.163 479.112 605.769 308.65 605.769C138.187 605.769 0 470.163 0 302.884C0 135.606 138.187 0 308.65 0C479.112 0 617.3 135.606 617.3 302.884Z"/>
+</mask>
+<ellipse id="Outer signal ring" cx="308.65" cy="302.884" rx="308.65" ry="302.884" stroke-width="4.23291" stroke="url(#paint0_linear_0_196)" mask="url(#stroke0_0_196)"/>
+<defs>
+<linearGradient id="paint0_linear_0_196" x1="308.65" y1="0" x2="308.65" y2="605.769" gradientUnits="userSpaceOnUse">
+<stop stop-color="#F34550" stop-opacity="0.07"/>
+<stop offset="0.5" stop-color="#F34550" stop-opacity="0.15"/>
+<stop offset="1" stop-color="#F34550" stop-opacity="0.015"/>
+</linearGradient>
+</defs>
+</svg>

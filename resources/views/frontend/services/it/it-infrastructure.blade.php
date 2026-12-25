@@ -1,282 +1,150 @@
 @extends('frontend.includes.master')
 @section('title', 'IT Infrastructure Services - Design, Build & Maintain | SZORZO')
 @section('meta_description', 'Comprehensive IT infrastructure solutions: data center design, cloud computing, cybersecurity, and maintenance services by SZORZO.')
+
 @section('content')
-    <!-- Page Header Start -->
-    <div class="page-header-it-infrastructure-bg">
+    <section class="hero-inner">
+        <div class="hero-inner__glow"></div>
+        <div class="container hero-inner__body">
+            <h1 class="hero-inner__title">IT Infrastructure &ndash; <span style="color:var(--primary-brand);">Design, Build &amp; Maintain</span></h1>
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="{{ route('index') }}">Home</a>
+                <span>&rsaquo;</span>
+                <a href="{{ route('it.infrastructure') }}">IT Services</a>
+                <span>&rsaquo;</span>
+                <span class="breadcrumb__current">IT Infrastructure Services</span>
+            </nav>
+        </div>
+    </section>
+
+    <!-- Section 1: Transforming IT into a Strategic Asset -->
+    <section class="section">
         <div class="container">
-            <div class="col-lg-12">
-                <div class="white-card">
-                    <div class="section-title">
-                        <h1 class="wow fadeInUp" data-wow-delay="0.2s" data-cursor="-opaque">
-                            <span>IT </span> Infrastructure - Design, Build & Maintain
-                        </h1>
-                        <div style="color: white;" class="section-title-content wow fadeInUp" data-wow-delay="0.2s">
-                            <p style="font-weight: bold; font-size: x-large; text-align: justify;">Transforming IT into a
-                                Strategic Asset <br>
-                                Szorzo designs and deploys intelligent IT infrastructure that powers digital transformation.
-                                We create secure, scalable, and high-performance environments that support enterprise
-                                workloads across on-premises, hybrid, and multi-cloud ecosystems.
-                            </p>
-                        </div>
-                    </div>
+            <div style="margin-bottom:44px;">
+                <span class="section-badge">IT Infrastructure &ndash; Design, Build &amp; Maintain</span>
+                <h2 class="section-title" style="margin-top:16px;">
+                    Transforming IT Into A <span class="accent">Strategic Asset</span>
+                </h2>
+                <p class="section-desc" style="margin-top:18px;max-width:100%;">
+                    Szorzo designs and deploys intelligent IT infrastructure that powers digital transformation. We create secure, scalable, and high-performance environments that support enterprise workloads across on-premises, hybrid, and multi-cloud ecosystems.
+                </p>
+            </div>
+
+            <div class="feature-grid-2">
+                <div class="info-card">
+                    <div class="info-card__num">01</div>
+                    <h3>Infrastructure Consulting</h3>
+                    <ul class="bullet-list">
+                        <li>Enterprise IT roadmap development</li>
+                        <li>Technology rationalization and modernization</li>
+                        <li>Cloud and multi-cloud migration planning</li>
+                    </ul>
+                </div>
+
+                <div class="info-card">
+                    <div class="info-card__num">02</div>
+                    <h3>Design &amp; Implementation</h3>
+                    <ul class="bullet-list">
+                        <li>Compute, storage &amp; virtualization platforms</li>
+                        <li>Enterprise network architecture</li>
+                        <li>Unified communications &amp; collaboration systems</li>
+                        <li>Containerization and orchestration environments</li>
+                    </ul>
+                </div>
+
+                <div class="info-card">
+                    <div class="info-card__num">03</div>
+                    <h3>Operations &amp; Optimization</h3>
+                    <ul class="bullet-list">
+                        <li>Infrastructure monitoring &amp; automation</li>
+                        <li>Patch management &amp; capacity planning</li>
+                        <li>Lifecycle management</li>
+                    </ul>
+                </div>
+
+                <div class="info-card">
+                    <div class="info-card__num">04</div>
+                    <h3>Outcomes We Deliver</h3>
+                    <ul class="bullet-list">
+                        <li>Increased operational agility</li>
+                        <li>Optimized performance</li>
+                        <li>Reduced risk &amp; complexity</li>
+                        <li>Scalable digital foundation</li>
+                    </ul>
                 </div>
             </div>
         </div>
-    </div>
-    <br>
-    <!-- Page Header End -->
+    </section>
 
-    <div class="how-it-work bg-section mb-5">
+    <!-- Section 2: Transforming Infrastructure into Competitive Advantage -->
+    <section class="section section--soft">
         <div class="container">
-            <div class="row section-row align-items-center">
-                <div class="col-lg-12">
-                    <!-- Section Title Start -->
-                    <div class="section-title section-title-center">
-                        <h2 class="wow fadeInUp" data-wow-delay="0.2s" data-cursor="-opaque">IT Infrastructure <span
-                                style="font-weight: bold;">– Design, Build & Maintain</span></h2>
-                    </div>
-                    <!-- Section Title End -->
-                </div>
-            </div>
-            <div class="service-single-content">
-                <div class="service-entry">
-                    <h2 class="text-anime-style-2">Transforming IT <span>into a Strategic Asset</span></h2>
-                    <p class="wow fadeInUp">Szorzo designs and deploys intelligent IT infrastructure that powers digital
-                        transformation. We create secure, scalable, and high-performance environments that support
-                        enterprise workloads across on-premises, hybrid, and multi-cloud ecosystems.</p>
-                </div>
+            <div style="margin-bottom:44px;">
+                <span class="section-badge section-badge--white">Enterprise Transformation</span>
+                <h2 class="section-title" style="margin-top:16px;">
+                    Transforming Infrastructure Into <span class="accent">Competitive Advantage</span>
+                </h2>
+                <p class="section-desc" style="margin-top:18px;max-width:100%;">
+                    In a digital-first economy, IT infrastructure is no longer a support function &mdash; it is a strategic enabler. Szorzo delivers integrated, secure, and scalable infrastructure ecosystems designed to support enterprise transformation at scale.
+                </p>
+                <p class="section-desc" style="margin-top:14px;max-width:100%;">
+                    We combine deep technical expertise with strategic advisory to modernize core systems and enable hybrid, multi-cloud, and distributed workforce models. We align infrastructure with business objectives &mdash; ensuring technology drives growth, not complexity.
+                </p>
             </div>
 
-            <div class="row">
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-1.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Infrastructure Consulting</h3>
-                            <p>IT strategy & roadmap development</p>
-                            <p>Technology stack evaluation</p>
-                            <p>Cloud migration planning</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
+            <div class="feature-grid-2">
+                <div class="info-card">
+                    <h3>Infrastructure Strategy</h3>
+                    <ul class="bullet-list">
+                        <li>Enterprise IT roadmap development</li>
+                        <li>Technology rationalization and modernization</li>
+                        <li>Cloud and multi-cloud strategy alignment</li>
+                    </ul>
                 </div>
 
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp" data-wow-delay="0.2s">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-2.svg') }}"
-                                alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Design & Implementation </h3>
-                            <p>Server & storage architecture</p>
-                            <p>Network design & optimization</p>
-                            <p>Unified communications deployment</p>
-                            <p>Virtualization & containerization platforms</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
+                <div class="info-card">
+                    <h3>Design &amp; Implementation</h3>
+                    <ul class="bullet-list">
+                        <li>High-performance compute and storage architecture</li>
+                        <li>Advanced network and connectivity frameworks</li>
+                        <li>Virtualization, containerization, and orchestration platforms</li>
+                        <li>Unified communications and collaboration systems</li>
+                    </ul>
                 </div>
 
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp" data-wow-delay="0.2s">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-8.svg') }}"
-                                alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Maintenance & Optimization</h3>
-                            <p>Infrastructure monitoring & automation</p>
-                            <p>Patch management</p>
-                            <p>Capacity planning</p>
-                            <p>Lifecycle management</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
+                <div class="info-card">
+                    <h3>Operations &amp; Optimization</h3>
+                    <ul class="bullet-list">
+                        <li>Intelligent monitoring and automation</li>
+                        <li>Capacity and performance governance</li>
+                        <li>Risk mitigation and lifecycle management</li>
+                    </ul>
                 </div>
 
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp" data-wow-delay="0.2s">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-4.svg') }}"
-                                alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Outcomes We Deliver </h3>
-                            <p>Increased operational agility</p>
-                            <p>Optimized performance</p>
-                            <p>Reduced risk & complexity</p>
-                            <p>Scalable digital foundation</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
+                <div class="info-card">
+                    <h3>Strategic Benefits</h3>
+                    <ul class="bullet-list">
+                        <li>Accelerated digital transformation</li>
+                        <li>Improved performance and scalability</li>
+                        <li>Reduced infrastructure risk</li>
+                        <li>Enhanced business agility</li>
+                    </ul>
                 </div>
+            </div>
 
-                <div class="service-single-content mt-5">
-                    <div class="service-entry">
-                        <h2 class="text-anime-style-2">Transforming Infrastructure <span>into Competitive Advantage</span>
-                        </h2>
-                        <p class="wow fadeInUp">In a digital-first economy, IT infrastructure is no longer a support
-                            function — it is a strategic enabler. Szorzo delivers integrated, secure, and scalable
-                            infrastructure ecosystems designed to support enterprise transformation at scale.</p>
-                        <p class="wow fadeInUp" data-wow-delay="0.2s">We combine deep technical expertise with strategic
-                            advisory to modernize core systems and enable hybrid, multi-cloud, and distributed workforce
-                            models.</p>
-                    </div>
+            <div class="cta-banner" style="margin-top:64px;">
+                <div>
+                    <h2>Modernize Your Enterprise IT Backbone</h2>
+                    <p>Speak with our infrastructure architects to design a resilient, future-ready IT environment.</p>
                 </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-5.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Infrastructure Strategy</h3>
-                            <p>Enterprise IT roadmap development</p>
-                            <p>Technology rationalization and modernization</p>
-                            <p>Cloud and multi-cloud strategy alignment</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-2.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Design & Implementation</h3>
-                            <p>High-performance compute and storage architecture</p>
-                            <p>Advanced network and connectivity frameworks</p>
-                            <p>Virtualization, containerization, and orchestration platforms</p>
-                            <p>Unified communications and collaboration systems</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-7.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Operations & Optimization</h3>
-                            <p>Intelligent monitoring and automation</p>
-                            <p>Capacity and performance governance</p>
-                            <p>Risk mitigation and lifecycle management</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-8.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Strategic Benefits</h3>
-                            <p>Accelerated digital transformation</p>
-                            <p>Improved performance and scalability</p>
-                            <p>Reduced infrastructure risk</p>
-                            <p>Enhanced business agility</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="service-single-content mt-5">
-                    <div class="service-entry">
-                        <div class="service-benefits-box">
-                            <h2 class="text-anime-style-2">Transforming IT <span>into a Strategic Advantage</span></h2>
-                            <p class="wow fadeInUp">Modern enterprises require agile, secure, and scalable infrastructure.
-                                Szorzo designs and deploys integrated IT ecosystems that support hybrid, multi-cloud, and
-                                distributed workforce models.</p>
-                            <p class="wow fadeInUp">We align infrastructure with business objectives — ensuring technology
-                                drives growth, not complexity.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-1.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Infrastructure Strategy</h3>
-                            <p>IT roadmap development</p>
-                            <p>Technology modernization & rationalization</p>
-                            <p>Cloud and multi-cloud migration planning</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-2.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Design & Implementation</h3>
-                            <p>Compute, storage & virtualization platforms</p>
-                            <p>Enterprise network architecture</p>
-                            <p>Unified communications & collaboration systems</p>
-                            <p>Containerization and orchestration environments</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-service-7.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Optimization & Governance</h3>
-                            <p>Intelligent monitoring & automation</p>
-                            <p>Capacity and performance management</p>
-                            <p>Risk mitigation & lifecycle governance</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
-
-                <div class="col-lg-3 col-md-6">
-                    <!-- Work Step Item Start -->
-                    <div class="work-step-item wow fadeInUp">
-                        <div class="icon-box">
-                            <img src="{{ asset('frontend/images/icon-work-step-4.svg') }}" alt="">
-                        </div>
-                        <div class="work-step-content text-start">
-                            <h3>Strategic Benefits</h3>
-                            <p>Accelerated digital transformation</p>
-                            <p>Enhanced operational agility</p>
-                            <p>Reduced infrastructure risk</p>
-                            <p>Scalable, future-ready architecture</p>
-                        </div>
-                    </div>
-                    <!-- Work Step Item End -->
-                </div>
+                <a href="{{ route('contact', ['service' => 'IT Infrastructure Services']) }}" class="btn-pill">
+                    <span class="btn-pill__text-wrap">
+                        <span class="btn-pill__text btn-pill__text--default">Get in Touch</span>
+                        <span class="btn-pill__text btn-pill__text--hover">Get in Touch</span>
+                    </span>
+                    <span class="btn-pill__arrow"><img src="{{ asset('frontend/images/new-ui/bc6a03eea5290efa.svg') }}" alt="" /></span>
+                </a>
             </div>
         </div>
-    </div>
+    </section>
 @endsection

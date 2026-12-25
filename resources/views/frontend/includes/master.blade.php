@@ -116,66 +116,19 @@
 
     <!-- Favicon -->
     <link rel="shortcut icon" type="image/png" sizes="200x200" href="{{ asset('frontend/images/rhino-logo.png') }}">
-
     <link rel="icon" type="image/png" sizes="200x200" href="{{ asset('frontend/images/rhino-logo.png') }}">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-    <!-- Preload Font CSS -->
-    <link rel="preload" as="style"
-        href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap">
-
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
-
-    <!-- Critical CSS -->
-    <link href="{{ asset('frontend/css/bootstrap.min.css') }}" rel="stylesheet">
-
-    <link href="{{ asset('frontend/css/custom.css') }}" rel="stylesheet">
-
-    <!-- Non-Critical CSS -->
-    <link rel="stylesheet" href="{{ asset('frontend/css/animate.css') }}" media="print" onload="this.media='all'">
-
-    <link rel="stylesheet" href="{{ asset('frontend/css/slicknav.min.css') }}" media="print" onload="this.media='all'">
-
-    <link rel="stylesheet" href="{{ asset('frontend/css/swiper-bundle.min.css') }}" media="print"
-        onload="this.media='all'">
-
-    <link rel="stylesheet" href="{{ asset('frontend/css/all.min.css') }}" media="print" onload="this.media='all'">
-
-    <link rel="stylesheet" href="{{ asset('frontend/css/magnific-popup.css') }}" media="print"
-        onload="this.media='all'">
-
-    <link rel="stylesheet" href="{{ asset('frontend/css/remixicon.css') }}" media="print" onload="this.media='all'">
-
-    <link rel="stylesheet" href="{{ asset('frontend/css/mousecursor.css') }}" media="print" onload="this.media='all'">
-
-    <!-- NoScript Fallback -->
-    <noscript>
-        <link rel="stylesheet" href="{{ asset('frontend/css/animate.css') }}">
-        <link rel="stylesheet" href="{{ asset('frontend/css/slicknav.min.css') }}">
-        <link rel="stylesheet" href="{{ asset('frontend/css/swiper-bundle.min.css') }}">
-        <link rel="stylesheet" href="{{ asset('frontend/css/all.min.css') }}">
-        <link rel="stylesheet" href="{{ asset('frontend/css/magnific-popup.css') }}">
-        <link rel="stylesheet" href="{{ asset('frontend/css/remixicon.css') }}">
-        <link rel="stylesheet" href="{{ asset('frontend/css/mousecursor.css') }}">
-    </noscript>
+    <!-- New UI Stylesheet -->
+    <link href="{{ asset('frontend/css/styles.css') }}" rel="stylesheet">
+    @stack('styles')
 </head>
 
-<body class="@yield('body_class')">
-
-    <!-- Preloader -->
-    <div class="preloader">
-        <div class="loading-container">
-            <div class="loading"></div>
-
-            <div id="loading-icon">
-                <img src="{{ asset('frontend/images/loader.webp') }}" alt="Loading" width="80" height="80">
-            </div>
-        </div>
-    </div>
+<body class="sz-new-ui @yield('body_class')">
 
     <!-- Header -->
     @include('frontend.includes.header')
@@ -188,42 +141,10 @@
     <!-- Footer -->
     @include('frontend.includes.footer')
 
-    <!-- Preloader Script -->
-    <script defer>
-        window.addEventListener('load', function() {
-            const preloader = document.querySelector('.preloader');
-
-            if (preloader) {
-                preloader.style.transition = 'opacity .3s ease';
-                preloader.style.opacity = '0';
-
-                setTimeout(() => {
-                    preloader.remove();
-                }, 300);
-            }
-        });
-    </script>
-
-    <!-- Core Scripts -->
-    {{-- <script
-        src="https://code.jquery.com/jquery-3.6.0.min.js"
-        defer>
-    </script> --}}
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
-
-    <!-- Ajax Setup -->
-    <script defer>
-        window.addEventListener('load', function() {
-            $.ajaxSetup({
-                headers: {
-                    'X-CSRF-TOKEN': document
-                        .querySelector('meta[name="csrf-token"]')
-                        .getAttribute('content')
-                }
-            });
-        });
-    </script>
+    <!-- Main JS -->
+    <script src="{{ asset('frontend/js/main.js') }}" defer></script>
+    @yield('scripts')
+    @stack('scripts')
 
 </body>
 

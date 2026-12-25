@@ -337,9 +337,13 @@ class PageController extends Controller
             ['url' => route('about.us'), 'priority' => '0.90', 'changefreq' => 'monthly'],
             ['url' => route('contact'), 'priority' => '0.90', 'changefreq' => 'monthly'],
             ['url' => route('szorzo.ai'), 'priority' => '0.90', 'changefreq' => 'weekly'],
+            ['url' => route('products'), 'priority' => '0.90', 'changefreq' => 'weekly'],
             ['url' => route('careers'), 'priority' => '0.80', 'changefreq' => 'weekly'],
+            ['url' => route('careers.list'), 'priority' => '0.70', 'changefreq' => 'weekly'],
+            ['url' => route('tech.services'), 'priority' => '0.70', 'changefreq' => 'monthly'],
             ['url' => route('telecom.services'), 'priority' => '0.80', 'changefreq' => 'monthly'],
             ['url' => route('enterprice.formation'), 'priority' => '0.80', 'changefreq' => 'monthly'],
+            ['url' => route('enterprise.digitalization'), 'priority' => '0.80', 'changefreq' => 'monthly'],
             ['url' => route('marketing.service'), 'priority' => '0.70', 'changefreq' => 'monthly'],
             ['url' => route('org.capacity.ass'), 'priority' => '0.70', 'changefreq' => 'monthly'],
             ['url' => route('opt.infra.off'), 'priority' => '0.70', 'changefreq' => 'monthly'],
@@ -351,6 +355,7 @@ class PageController extends Controller
             ['url' => route('cyber.security'), 'priority' => '0.70', 'changefreq' => 'monthly'],
             ['url' => route('certificate.compliance'), 'priority' => '0.70', 'changefreq' => 'monthly'],
             ['url' => route('hardware.software'), 'priority' => '0.70', 'changefreq' => 'monthly'],
+            ['url' => route('site.map'), 'priority' => '0.50', 'changefreq' => 'monthly'],
         ];
 
         foreach ($staticRoutes as $item) {
