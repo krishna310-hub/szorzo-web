@@ -183,7 +183,7 @@
                     @endforeach
                 </div>
             </div>
-            <a href="{{ route('szorzo.ai') }}" class="mobile-nav-link {{ request()->routeIs('szorzo.ai') ? 'is-active' : '' }}">Szorzo AI</a>
+            <a href="{{ route('szorzo.ai') }}" class="mobile-nav-link {{ request()->routeIs('szorzo.ai') ? 'is-active' : '' }}">SZORZO AI</a>
             <a href="{{ route('products') }}" class="mobile-nav-link {{ request()->routeIs('products') ? 'is-active' : '' }}">Products</a>
             <a href="{{ route('telecom.services') }}" class="mobile-nav-link {{ request()->routeIs('telecom.services') ? 'is-active' : '' }}">Telecom Services</a>
             <a href="{{ route('about.us') }}" class="mobile-nav-link {{ request()->routeIs('about.us') ? 'is-active' : '' }}">About Us</a>
