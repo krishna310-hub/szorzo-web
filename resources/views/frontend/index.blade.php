@@ -20,7 +20,7 @@
                     IN <span class="accent">INDIA</span>
                 </h1>
                 <p class="hero-home__desc">
-                    From Business Formation and Digital Transformation and Operational Excellence, We partner with global businesses at every stage of their growth journey.
+                    From Establishing Businesses to Driving Digital Transformation and Operational Excellence, We Empower Global Enterprises to scale, evolve, and succeed at every stage of their growth journey.
                 </p>
             </div>
 
