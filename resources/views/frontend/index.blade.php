@@ -25,7 +25,6 @@
             </div>
 
             <div class="hero-home__visual">
-                <img src="{{ asset('frontend/images/new-ui/330f0f23e5b95076.png') }}" alt="SZORZO Cyber Rhino" class="hero-home__rhyno" />
                 <div class="hero-home__tags">
                     <span class="hero-tag">Build to Scale</span>
                     <span class="hero-tag">Structured to Exit</span>
