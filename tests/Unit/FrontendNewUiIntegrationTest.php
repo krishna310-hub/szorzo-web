@@ -142,7 +142,8 @@ class FrontendNewUiIntegrationTest extends TestCase
         $this->assertStringContainsString('business@szorzo.com', $contactHtml);
 
         $indexHtml = view('frontend.index')->render();
-        $this->assertStringNotContainsString('330f0f23e5b95076.png', $indexHtml);
-        $this->assertStringNotContainsString('hero-home__rhyno', $indexHtml);
+        $this->assertStringContainsString('330f0f23e5b95076.png', $indexHtml);
+        $this->assertStringContainsString('hero-home__rhyno', $indexHtml);
+        $this->assertFileExists(public_path('frontend/images/new-ui/330f0f23e5b95076.png'));
     }
 }

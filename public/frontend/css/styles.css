@@ -751,7 +751,7 @@ ul, ol {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
-  margin-top: 0;
+  margin-top: -28px;
   position: relative;
   z-index: 3;
 }
