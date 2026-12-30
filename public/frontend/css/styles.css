@@ -686,7 +686,7 @@ ul, ol {
 }
 
 .hero-home__left {
-  margin-top: 12px;
+  margin-top: 24px;
 }
 
 .welcome-pill {
@@ -736,37 +736,42 @@ ul, ol {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   justify-content: flex-start;
   align-self: start;
-  margin-top: -28px;
+  margin-top: 8px;
 }
 
 .hero-home__rhyno {
   width: 100%;
-  max-width: 660px;
+  max-width: 500px;
   object-fit: contain;
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
 }
 
 .hero-home__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-top: -36px;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
   position: relative;
   z-index: 3;
 }
 
 .hero-tag {
-  background: rgba(220, 38, 38, 0.08);
-  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: rgba(26, 0, 1, 0.78);
+  border: 1px solid rgba(248, 113, 113, 0.55);
   border-radius: 30px;
-  padding: 8px 15px;
+  padding: 9px 18px;
   font-size: 13.5px;
-  font-weight: 600;
-  color: var(--primary-brand);
+  font-weight: 700;
+  color: var(--white);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 12px rgba(220, 38, 38, 0.18);
+  backdrop-filter: blur(6px);
 }
 
 @media (max-width: 1024px) {
